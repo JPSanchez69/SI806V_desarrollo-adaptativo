@@ -1,0 +1,67 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../features/auth/login_page.dart';
+import '../features/organizations/onboarding_page.dart';
+import '../features/plans/plan_detail_page.dart';
+import '../features/plans/plan_form_page.dart';
+import '../features/plans/plans_page.dart';
+import 'providers.dart';
+
+/// Notifica a go_router cuando cambia la sesión (login / logout).
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(Stream<AuthState> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<AuthState> _sub;
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(supabaseProvider).auth;
+  final refresh = _AuthRefresh(auth.onAuthStateChange);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final logged = auth.currentSession != null;
+      final atLogin = state.matchedLocation == '/login';
+      if (!logged) return atLogin ? null : '/login';
+      if (atLogin) return '/';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const PlansPage(),
+        routes: [
+          GoRoute(path: 'planes/nuevo', builder: (_, _) => const PlanFormPage()),
+          GoRoute(
+            path: 'planes/:id',
+            builder: (_, s) => PlanDetailPage(planId: s.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'editar',
+                builder: (_, s) => PlanFormPage(planId: s.pathParameters['id']),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+});
