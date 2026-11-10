@@ -15,6 +15,7 @@ concurrency:
 env:
   REGION: ${{ vars.GCP_REGION || 'southamerica-east1' }}
   SERVICE: adaptads-api
+  WORKER_SERVICE: adaptads-worker
 
 jobs:
   test:
@@ -64,6 +65,38 @@ jobs:
           docker build -t "$IMAGE" .
           docker push "$IMAGE"
 
+      # Worker privado: solo lo invoca la SA de runtime (Cloud Tasks / Scheduler).
+      # Es el único servicio que recibe el token de Meta.
+      - name: Deploy a Cloud Run (worker)
+        id: worker
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.WORKER_SERVICE }}
+          region: ${{ env.REGION }}
+          image: ${{ env.IMAGE }}
+          flags: >-
+            --service-account=${{ vars.GCP_RUNTIME_SA }}
+            --no-allow-unauthenticated
+            --min-instances=0
+            --max-instances=2
+            --memory=512Mi
+            --cpu=1
+            --concurrency=5
+            --timeout=300
+          env_vars: |-
+            APP_ENV=dev
+            APP_ROLE=worker
+            SUPABASE_URL=${{ vars.SUPABASE_URL }}
+            GCP_PROJECT=${{ vars.GCP_PROJECT_ID }}
+            GCP_REGION=${{ env.REGION }}
+            TASKS_INVOKER_SA=${{ vars.GCP_RUNTIME_SA }}
+            META_API_VERSION=${{ vars.META_API_VERSION }}
+            META_AD_ACCOUNT_ID=${{ vars.META_AD_ACCOUNT_ID }}
+            META_PAGE_ID=${{ vars.META_PAGE_ID }}
+          secrets: |-
+            DATABASE_URL=database-url:latest
+            META_ACCESS_TOKEN=meta-access-token:latest
+
       - name: Deploy a Cloud Run (api)
         uses: google-github-actions/deploy-cloudrun@v3
         with:
@@ -80,7 +113,14 @@ jobs:
             --concurrency=40
           env_vars: |-
             APP_ENV=dev
+            APP_ROLE=api
             SUPABASE_URL=${{ vars.SUPABASE_URL }}
+            GCP_PROJECT=${{ vars.GCP_PROJECT_ID }}
+            GCP_REGION=${{ env.REGION }}
+            WORKER_URL=${{ steps.worker.outputs.url }}
+            TASKS_INVOKER_SA=${{ vars.GCP_RUNTIME_SA }}
+            META_AD_ACCOUNT_ID=${{ vars.META_AD_ACCOUNT_ID }}
+            META_PAGE_ID=${{ vars.META_PAGE_ID }}
           secrets: |-
             DATABASE_URL=database-url:latest
 
@@ -88,3 +128,6 @@ jobs:
         run: |
           URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
           curl -fsS "$URL/health"
+          # Las rutas internas NO deben existir en el servicio público.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/internal/cron/keepalive")
+          test "$code" = "404"

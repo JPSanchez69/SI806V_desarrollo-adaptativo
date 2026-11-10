@@ -2,6 +2,7 @@ from typing import Protocol
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import translate_db_errors
@@ -17,6 +18,7 @@ class OrganizationRepository(Protocol):
     async def create(self, org: Organization, owner_id: UUID) -> None: ...
     async def list_for_user(self, user_id: UUID) -> list[OrgMembership]: ...
     async def get_membership(self, user_id: UUID, org_id: UUID) -> OrgMembership | None: ...
+    async def update(self, org: Organization) -> None: ...
     async def commit(self) -> None: ...
 
 
@@ -102,6 +104,25 @@ class SqlOrganizationRepository:
             )
         ).first()
         return self._to_membership(*row) if row else None
+
+    async def update(self, org: Organization) -> None:
+        industry_id = None
+        if org.industry_code:
+            industry_id = await self._s.scalar(
+                select(IndustryModel.id).where(IndustryModel.code == org.industry_code)
+            )
+        async with translate_db_errors():
+            await self._s.execute(
+                sa_update(OrganizationModel)
+                .where(OrganizationModel.id == org.id)
+                .values(
+                    name=org.name,
+                    industry_id=industry_id,
+                    currency=org.currency,
+                    timezone=org.timezone,
+                    whatsapp_number=org.whatsapp_number,
+                )
+            )
 
     async def commit(self) -> None:
         async with translate_db_errors():

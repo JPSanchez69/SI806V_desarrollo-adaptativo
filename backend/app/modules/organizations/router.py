@@ -2,7 +2,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.errors import ValidationAppError
+from app.core.errors import ForbiddenError, NotFoundError, ValidationAppError
 from app.core.security import CurrentUser, get_current_user
 from app.modules.organizations.deps import get_org_repository
 from app.modules.organizations.domain import Organization, OrgMembership
@@ -51,6 +51,37 @@ async def create_organization(
     await repo.create(org, UUID(user.id))
     await repo.commit()
     return OrganizationOut.from_membership(OrgMembership(organization=org, role="OWNER"))
+
+
+@router.put(
+    "/organizaciones/{org_id}",
+    response_model=OrganizationOut,
+    summary="Editar datos del negocio (rubro, moneda, zona horaria, WhatsApp)",
+)
+async def update_organization(
+    org_id: UUID,
+    body: OrganizationCreate,
+    user: CurrentUser = Depends(get_current_user),
+    repo: OrganizationRepository = Depends(get_org_repository),
+) -> OrganizationOut:
+    membership = await repo.get_membership(UUID(user.id), org_id)
+    if membership is None:
+        raise NotFoundError()
+    if not membership.can_write:
+        raise ForbiddenError("Tu rol no permite modificar la organización")
+    if await repo.get_industry(body.industria) is None:
+        raise ValidationAppError(
+            "Rubro desconocido", details=[{"field": "industria", "msg": "no existe"}]
+        )
+    org = membership.organization
+    org.name = body.nombre.strip()
+    org.industry_code = body.industria
+    org.currency = body.moneda
+    org.timezone = body.zona_horaria
+    org.whatsapp_number = body.whatsapp
+    await repo.update(org)
+    await repo.commit()
+    return OrganizationOut.from_membership(membership)
 
 
 @router.get("/organizaciones", response_model=list[OrganizationOut], summary="Mis organizaciones")

@@ -1,0 +1,130 @@
+from datetime import datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, status
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.database import get_session
+from app.core.errors import NotFoundError
+from app.modules.meta.launch import LaunchService
+from app.modules.meta.repository import MetaCampaignRepository, SqlMetaCampaignRepository
+from app.modules.organizations.deps import OrgContext, get_org_context, get_writable_org_context
+from app.modules.plans.repository import PlanRepository
+from app.modules.plans.router import get_plan_repository
+from app.shared.events import (
+    CAMPAIGN_LAUNCH_REQUESTED,
+    CloudTasksDispatcher,
+    EventDispatcher,
+    EventRepository,
+    NullDispatcher,
+    SqlEventRepository,
+)
+
+router = APIRouter(prefix="/planes", tags=["meta"])
+
+
+def get_event_repository(session: AsyncSession = Depends(get_session)) -> EventRepository:
+    return SqlEventRepository(session)
+
+
+def get_meta_campaign_repository(
+    session: AsyncSession = Depends(get_session),
+) -> MetaCampaignRepository:
+    return SqlMetaCampaignRepository(session)
+
+
+def get_event_dispatcher(settings: Settings = Depends(get_settings)) -> EventDispatcher:
+    return CloudTasksDispatcher(settings) if settings.tasks_configured else NullDispatcher()
+
+
+class LaunchOut(BaseModel):
+    evento_id: UUID
+    estado: str
+    mensaje: str
+
+
+class MetaCampaignOut(BaseModel):
+    tipo_canal: str
+    estado: str
+    meta_campaign_id: str | None
+    meta_adset_id: str | None
+    error: str | None
+
+
+class LaunchStatusOut(BaseModel):
+    estado: str
+    intentos: int
+    error: str | None
+    creado: datetime
+
+
+class MetaStatusOut(BaseModel):
+    plan_estado: str
+    lanzamiento: LaunchStatusOut | None
+    campanas: list[MetaCampaignOut]
+
+
+@router.post(
+    "/{plan_id}/lanzar",
+    response_model=LaunchOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Crear la estructura en Meta (campaña + ad set por canal, en PAUSA) — asíncrono",
+    responses={
+        404: {"description": "Plan inexistente"},
+        409: {"description": "Plan no optimizado o lanzamiento en curso"},
+        422: {"description": "Sin canales o Meta no configurado"},
+    },
+)
+async def launch_plan(
+    plan_id: UUID,
+    ctx: OrgContext = Depends(get_writable_org_context),
+    plans: PlanRepository = Depends(get_plan_repository),
+    events: EventRepository = Depends(get_event_repository),
+    dispatcher: EventDispatcher = Depends(get_event_dispatcher),
+    settings: Settings = Depends(get_settings),
+) -> LaunchOut:
+    event = await LaunchService(plans, events, dispatcher, settings).request_launch(ctx, plan_id)
+    return LaunchOut(
+        evento_id=event.id,
+        estado=event.status,
+        mensaje="Lanzamiento en proceso; consulta GET /planes/{id}/meta",
+    )
+
+
+@router.get(
+    "/{plan_id}/meta",
+    response_model=MetaStatusOut,
+    summary="Estado del lanzamiento y campañas creadas en Meta",
+)
+async def meta_status(
+    plan_id: UUID,
+    ctx: OrgContext = Depends(get_org_context),
+    plans: PlanRepository = Depends(get_plan_repository),
+    metas: MetaCampaignRepository = Depends(get_meta_campaign_repository),
+    events: EventRepository = Depends(get_event_repository),
+) -> MetaStatusOut:
+    plan = await plans.get(ctx.org_id, plan_id)
+    if plan is None:
+        raise NotFoundError()
+    tipo = {c.id: c.tipo_canal for c in plan.channels}
+    ev = await events.latest(plan.id, CAMPAIGN_LAUNCH_REQUESTED)
+    return MetaStatusOut(
+        plan_estado=plan.estado,
+        lanzamiento=LaunchStatusOut(
+            estado=ev.status, intentos=ev.attempts, error=ev.last_error, creado=ev.created_at
+        )
+        if ev
+        else None,
+        campanas=[
+            MetaCampaignOut(
+                tipo_canal=tipo.get(r.channel_id, "?"),
+                estado=r.status,
+                meta_campaign_id=r.meta_campaign_id,
+                meta_adset_id=r.meta_adset_id,
+                error=r.last_error,
+            )
+            for r in await metas.list_for_plan(plan.id)
+        ],
+    )
