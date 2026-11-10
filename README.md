@@ -27,7 +27,8 @@ uvicorn app.main:app --reload
 ```
 
 - Swagger: http://localhost:8000/docs
-- Pruebas: `pytest`
+- Pruebas: `pytest` (unitarias con repositorios en memoria)
+- Integración contra Supabase (requiere `DATABASE_URL` en `.env`; todo se revierte): `RUN_DB_TESTS=1 pytest tests/integration`
 - Lint: `ruff check .`
 
 ## Base de datos

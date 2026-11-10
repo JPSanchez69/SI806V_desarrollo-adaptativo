@@ -10,6 +10,9 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.security import TokenVerifier, get_token_verifier
 from app.main import create_app
+from app.modules.organizations.deps import get_org_repository
+from app.modules.plans.router import get_plan_repository
+from tests.fakes import FakeOrganizationRepository, FakePlanRepository
 
 TEST_SUPABASE_URL = "https://test-project.supabase.co"
 
@@ -57,10 +60,22 @@ def make_token(ec_key, settings) -> Callable[..., str]:
 
 
 @pytest.fixture
-def app(settings, ec_key):
+def org_repo() -> FakeOrganizationRepository:
+    return FakeOrganizationRepository()
+
+
+@pytest.fixture
+def plan_repo() -> FakePlanRepository:
+    return FakePlanRepository()
+
+
+@pytest.fixture
+def app(settings, ec_key, org_repo, plan_repo):
     application = create_app()
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
     application.dependency_overrides[get_token_verifier] = lambda: verifier
+    application.dependency_overrides[get_org_repository] = lambda: org_repo
+    application.dependency_overrides[get_plan_repository] = lambda: plan_repo
     return application
 
 
@@ -68,3 +83,45 @@ def app(settings, ec_key):
 def client(app) -> Iterator[TestClient]:
     with TestClient(app) as c:
         yield c
+
+
+USER_A = "11111111-1111-1111-1111-111111111111"
+USER_B = "22222222-2222-2222-2222-222222222222"
+
+
+@pytest.fixture
+def auth(make_token) -> dict[str, str]:
+    return {"Authorization": f"Bearer {make_token(sub=USER_A)}"}
+
+
+@pytest.fixture
+def auth_b(make_token) -> dict[str, str]:
+    return {"Authorization": f"Bearer {make_token(sub=USER_B, email='b@adaptads.test')}"}
+
+
+@pytest.fixture
+def org(client, auth) -> dict[str, Any]:
+    res = client.post(
+        "/api/v1/organizaciones",
+        json={"nombre": "Pollería Don Pepe", "industria": "restaurante"},
+        headers=auth,
+    )
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+PLAN_OK = {
+    "nombre": "Campaña Navidad",
+    "objetivo": "LEADS",
+    "presupuesto_total": 600,
+    "fecha_inicio": "2026-12-01",
+    "fecha_fin": "2026-12-24",
+    "descripcion_negocio": "Pollería familiar con delivery",
+}
+
+
+@pytest.fixture
+def plan(client, auth, org) -> dict[str, Any]:
+    res = client.post("/api/v1/planes", json=PLAN_OK, headers=auth)
+    assert res.status_code == 201, res.text
+    return res.json()
