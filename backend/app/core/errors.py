@@ -59,6 +59,11 @@ class InvalidStateError(AppError):
     code = "INVALID_STATE"
 
 
+class ConflictError(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "CONFLICT"
+
+
 class BusinessRuleError(AppError):
     status_code = 422  # constante renombrada entre versiones de Starlette
     code = "BUSINESS_RULE"

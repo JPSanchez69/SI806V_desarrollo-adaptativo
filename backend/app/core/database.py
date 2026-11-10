@@ -5,9 +5,11 @@ por eso statement_cache_size=0 y NullPool (Cloud Run escala instancias; el pool 
 """
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from uuid import uuid4
 
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -17,6 +19,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
+from app.core.errors import BusinessRuleError, ConflictError, ValidationAppError
 
 
 @lru_cache
@@ -42,3 +45,30 @@ def _session_factory() -> async_sessionmaker[AsyncSession]:
 async def get_session() -> AsyncIterator[AsyncSession]:
     async with _session_factory()() as session:
         yield session
+
+
+def _sqlstate(exc: DBAPIError) -> str | None:
+    orig = exc.orig
+    for candidate in (orig, getattr(orig, "__cause__", None)):
+        code = getattr(candidate, "sqlstate", None) or getattr(candidate, "pgcode", None)
+        if code:
+            return str(code)
+    return None
+
+
+@asynccontextmanager
+async def translate_db_errors() -> AsyncIterator[None]:
+    """Traduce errores de Postgres a errores de aplicación (contrato HTTP)."""
+    try:
+        yield
+    except DBAPIError as exc:
+        code = _sqlstate(exc)
+        if code == "P0422":  # trigger private.check_plan_budget
+            raise BusinessRuleError(
+                "BUDGET_EXCEEDED", "La suma de canales supera el presupuesto total"
+            ) from exc
+        if code == "23505":
+            raise ConflictError("El recurso ya existe") from exc
+        if code in ("23514", "23502", "22P02", "22003"):
+            raise ValidationAppError("Datos rechazados por la base de datos") from exc
+        raise
