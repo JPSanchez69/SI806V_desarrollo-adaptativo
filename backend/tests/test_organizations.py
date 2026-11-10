@@ -33,3 +33,21 @@ def test_varias_organizaciones_exigen_cabecera(client, auth, org):
 def test_cabecera_de_org_ajena_403(client, auth, auth_b, org):
     res = client.get("/api/v1/planes", headers={**auth_b, "X-Organization-Id": org["id"]})
     assert res.status_code == 403
+
+
+def test_editar_organizacion(client, auth, org):
+    res = client.put(
+        f"/api/v1/organizaciones/{org['id']}",
+        json={"nombre": "Don Pepe SAC", "industria": "generica", "whatsapp": "+51987654321"},
+        headers=auth,
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["nombre"] == "Don Pepe SAC"
+    assert client.get("/api/v1/me", headers=auth).json()["organizaciones"][0]["industria"] == (
+        "generica"
+    )
+
+
+def test_editar_organizacion_ajena_404(client, auth_b, org):
+    res = client.put(f"/api/v1/organizaciones/{org['id']}", json={"nombre": "X"}, headers=auth_b)
+    assert res.status_code == 404

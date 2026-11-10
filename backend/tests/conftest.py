@@ -7,12 +7,18 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.security import TokenVerifier, get_token_verifier
 from app.main import create_app
+from app.modules.meta.router import get_event_dispatcher, get_event_repository
 from app.modules.organizations.deps import get_org_repository
 from app.modules.plans.router import get_plan_repository
-from tests.fakes import FakeOrganizationRepository, FakePlanRepository
+from tests.fakes import (
+    FakeDispatcher,
+    FakeEventRepository,
+    FakeOrganizationRepository,
+    FakePlanRepository,
+)
 
 TEST_SUPABASE_URL = "https://test-project.supabase.co"
 
@@ -37,7 +43,15 @@ def ec_key() -> ec.EllipticCurvePrivateKey:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(app_env="test", supabase_url=TEST_SUPABASE_URL, database_url="")
+    return Settings(
+        app_env="test",
+        app_role="all",
+        supabase_url=TEST_SUPABASE_URL,
+        database_url="",
+        meta_access_token="test-token",  # noqa: S106
+        meta_ad_account_id="act_123",
+        meta_page_id="999",
+    )
 
 
 @pytest.fixture
@@ -70,12 +84,25 @@ def plan_repo() -> FakePlanRepository:
 
 
 @pytest.fixture
-def app(settings, ec_key, org_repo, plan_repo):
-    application = create_app()
+def event_repo() -> FakeEventRepository:
+    return FakeEventRepository()
+
+
+@pytest.fixture
+def dispatcher() -> FakeDispatcher:
+    return FakeDispatcher()
+
+
+@pytest.fixture
+def app(settings, ec_key, org_repo, plan_repo, event_repo, dispatcher):
+    application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
+    application.dependency_overrides[get_settings] = lambda: settings
     application.dependency_overrides[get_token_verifier] = lambda: verifier
     application.dependency_overrides[get_org_repository] = lambda: org_repo
     application.dependency_overrides[get_plan_repository] = lambda: plan_repo
+    application.dependency_overrides[get_event_repository] = lambda: event_repo
+    application.dependency_overrides[get_event_dispatcher] = lambda: dispatcher
     return application
 
 

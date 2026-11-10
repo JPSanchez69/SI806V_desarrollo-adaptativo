@@ -144,3 +144,91 @@ async def test_flujo_completo_contra_supabase(db_session, settings, ec_key, make
 
         assert (await c.delete(f"/api/v1/planes/{pid}", headers=h)).status_code == 204
         assert (await c.get(f"/api/v1/planes/{pid}", headers=h)).status_code == 404
+
+
+async def test_lanzamiento_outbox_y_worker_contra_supabase(
+    db_session, settings, ec_key, make_token
+):
+    """POST /lanzar escribe el outbox; /internal/events (worker) crea en Meta simulado."""
+    from app.core.config import get_settings as real_settings
+    from app.core.security import get_token_verifier
+    from app.modules.meta.router import get_event_dispatcher, get_event_repository
+    from app.modules.worker.router import get_meta_ads
+    from tests.conftest import StaticKeyVerifier
+    from tests.fakes import FakeDispatcher, FakeMetaAds
+
+    user_id = str(uuid.uuid4())
+    await db_session.execute(
+        text(
+            "insert into auth.users (id, aud, role, email) "
+            "values (:id, 'authenticated', 'authenticated', :e)"
+        ),
+        {"id": user_id, "e": f"it-{user_id[:8]}@adaptads.test"},
+    )
+    settings.database_url = real_settings().database_url
+    app = create_app(settings)  # app_role=all, Meta "configurado"
+    ads, dispatcher = FakeMetaAds(), FakeDispatcher(ok=False)  # queda PENDING (sin Cloud Tasks)
+
+    async def _session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = _session
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_token_verifier] = lambda: StaticKeyVerifier(
+        settings, ec_key.public_key()
+    )
+    app.dependency_overrides[get_event_dispatcher] = lambda: dispatcher
+    app.dependency_overrides[get_meta_ads] = lambda: ads
+    for dep in (get_org_repository, get_plan_repository, get_event_repository):
+        app.dependency_overrides.pop(dep, None)
+
+    h = {"Authorization": f"Bearer {make_token(sub=user_id)}"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        await c.post(
+            "/api/v1/organizaciones", json={"nombre": "IT", "industria": "generica"}, headers=h
+        )
+        pid = (
+            await c.post(
+                "/api/v1/planes",
+                json={
+                    "nombre": "IT Meta",
+                    "objetivo": "TRAFICO",
+                    "presupuesto_total": 400,
+                    "fecha_inicio": "2026-12-01",
+                    "fecha_fin": "2026-12-10",
+                },
+                headers=h,
+            )
+        ).json()["id"]
+        for tipo in ("FACEBOOK", "INSTAGRAM"):
+            await c.post(
+                f"/api/v1/planes/{pid}/canales",
+                json={"tipo_canal": tipo, "presupuesto_asignado": 100},
+                headers=h,
+            )
+        assert (
+            await c.post(f"/api/v1/planes/{pid}/optimizar-presupuesto", headers=h)
+        ).status_code == 200
+
+        lan = await c.post(f"/api/v1/planes/{pid}/lanzar", headers=h)
+        assert lan.status_code == 202, lan.text
+        ev_id = lan.json()["evento_id"]
+        assert (await c.post(f"/api/v1/planes/{pid}/lanzar", headers=h)).status_code == 409
+
+        st = (await c.get(f"/api/v1/planes/{pid}/meta", headers=h)).json()
+        assert st["lanzamiento"]["estado"] == "PENDING"
+
+        w = await c.post("/internal/events", json={"event_id": ev_id})
+        assert w.status_code == 200 and w.json()["status"] == "done", w.text
+        assert len(ads.campaigns) == 2 and len(ads.adsets) == 2
+
+        st = (await c.get(f"/api/v1/planes/{pid}/meta", headers=h)).json()
+        assert st["plan_estado"] == "LANZADO"
+        assert st["lanzamiento"]["estado"] == "DONE"
+        assert {x["estado"] for x in st["campanas"]} == {"PAUSED"}
+        assert all(x["meta_adset_id"] for x in st["campanas"])
+
+        again = await c.post("/internal/events", json={"event_id": ev_id})
+        assert again.json()["status"] == "skip"  # idempotente
+
+        assert (await c.post("/internal/cron/keepalive")).json() == {"status": "ok"}
