@@ -209,6 +209,21 @@ class FakeMetaAds:
         self.adsets.append(params)
         return f"adset_{len(self.adsets)}"
 
+    async def create_adcreative(self, ad_account, params):
+        if not hasattr(self, "creatives"):
+            self.creatives, self.ads, self.fail_ad_once = [], [], 0
+        self.creatives.append(params)
+        return f"creative_{len(self.creatives)}"
+
+    async def create_ad(self, ad_account, params):
+        if not hasattr(self, "ads"):
+            self.creatives, self.ads, self.fail_ad_once = [], [], 0
+        if getattr(self, "fail_ad_once", 0):
+            self.fail_ad_once -= 1
+            raise MetaApiError("Fallo temporal", code=2, transient=True)
+        self.ads.append(params)
+        return f"ad_{len(self.ads)}"
+
 
 # ---------------------------------------------------------------------------
 # IA
@@ -336,3 +351,32 @@ class FakeAgentRepository:
 
     async def commit(self):
         pass
+
+
+# ---------------------------------------------------------------------------
+# Creativos e imágenes
+# ---------------------------------------------------------------------------
+
+
+class FakeCreativeRepository:
+    def __init__(self) -> None:
+        self.items: dict[UUID, object] = {}
+
+    async def get(self, org_id, plan_id):
+        c = self.items.get(plan_id)
+        return copy.deepcopy(c) if c and c.organization_id == org_id else None
+
+    async def save(self, c):
+        self.items[c.plan_id] = copy.deepcopy(c)
+
+    async def commit(self):
+        pass
+
+
+class FakeMetaImages:
+    def __init__(self) -> None:
+        self.uploads: list[tuple[str, int]] = []
+
+    async def upload_image(self, ad_account, filename, data):
+        self.uploads.append((filename, len(data)))
+        return {"hash": f"hash{len(self.uploads)}", "url": f"https://cdn.test/{filename}"}

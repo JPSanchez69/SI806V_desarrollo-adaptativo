@@ -163,3 +163,67 @@ class Usage {
   int get optimizaciones => _n('optimizaciones').toInt();
   int get lanzamientos => _n('lanzamientos').toInt();
 }
+
+// ---------------- Anuncios (creativos) ----------------
+
+class AdVariant {
+  AdVariant(this.tipoCanal, this.variante, this.titular, this.texto, this.cta);
+
+  factory AdVariant.fromJson(Map<String, dynamic> j) => AdVariant(
+    j['tipo_canal'] as String,
+    (j['variante'] as num).toInt(),
+    (j['titular'] as String?) ?? '',
+    j['texto'] as String,
+    (j['cta'] as String?) ?? 'LEARN_MORE',
+  );
+
+  final String tipoCanal;
+  final int variante;
+  final String titular;
+  final String texto;
+  final String cta;
+}
+
+class CreativesPreview {
+  CreativesPreview({
+    required this.tieneImagen,
+    required this.destinoTipo,
+    required this.anuncios,
+    required this.listo,
+    required this.faltan,
+    required this.pagina,
+    this.imagenUrl,
+    this.destinoUrl,
+  });
+
+  factory CreativesPreview.fromJson(Map<String, dynamic> j) => CreativesPreview(
+    imagenUrl: j['imagen_url'] as String?,
+    tieneImagen: j['tiene_imagen'] as bool? ?? false,
+    destinoTipo: (j['destino_tipo'] as String?) ?? 'WHATSAPP',
+    destinoUrl: j['destino_url'] as String?,
+    pagina: (j['pagina'] as String?) ?? '',
+    anuncios: ((j['anuncios'] as List?) ?? const [])
+        .map((a) => AdVariant.fromJson(a as Map<String, dynamic>))
+        .toList(),
+    listo: j['listo'] as bool? ?? false,
+    faltan: ((j['faltan'] as List?) ?? const []).cast<String>(),
+  );
+
+  final String? imagenUrl;
+  final bool tieneImagen;
+  final String destinoTipo;
+  final String? destinoUrl;
+  final String pagina;
+  final List<AdVariant> anuncios;
+  final bool listo;
+  final List<String> faltan;
+}
+
+const ctaEtiquetas = {
+  'LEARN_MORE': 'Más información',
+  'SEND_MESSAGE': 'Enviar mensaje',
+  'WHATSAPP_MESSAGE': 'Enviar WhatsApp',
+  'ORDER_NOW': 'Pedir ahora',
+  'CONTACT_US': 'Contáctanos',
+  'SHOP_NOW': 'Comprar',
+};

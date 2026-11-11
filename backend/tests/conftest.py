@@ -12,15 +12,18 @@ from app.core.security import TokenVerifier, get_token_verifier
 from app.main import create_app
 from app.modules.agent.deps import get_agent_repository
 from app.modules.ai.router import get_ai_repository, get_llm
+from app.modules.creatives.router import get_creative_repository, get_meta_images
 from app.modules.meta.router import get_event_dispatcher, get_event_repository
 from app.modules.organizations.deps import get_org_repository
 from app.modules.plans.router import get_plan_repository
 from tests.fakes import (
     FakeAgentRepository,
     FakeAiRepository,
+    FakeCreativeRepository,
     FakeDispatcher,
     FakeEventRepository,
     FakeLlm,
+    FakeMetaImages,
     FakeOrganizationRepository,
     FakePlanRepository,
 )
@@ -114,7 +117,29 @@ def agent_repo() -> FakeAgentRepository:
 
 
 @pytest.fixture
-def app(settings, ec_key, org_repo, plan_repo, event_repo, dispatcher, ai_repo, llm, agent_repo):
+def creative_repo() -> FakeCreativeRepository:
+    return FakeCreativeRepository()
+
+
+@pytest.fixture
+def meta_images() -> FakeMetaImages:
+    return FakeMetaImages()
+
+
+@pytest.fixture
+def app(
+    settings,
+    ec_key,
+    org_repo,
+    plan_repo,
+    event_repo,
+    dispatcher,
+    ai_repo,
+    llm,
+    agent_repo,
+    creative_repo,
+    meta_images,
+):
     application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
     application.dependency_overrides[get_settings] = lambda: settings
@@ -126,6 +151,8 @@ def app(settings, ec_key, org_repo, plan_repo, event_repo, dispatcher, ai_repo, 
     application.dependency_overrides[get_ai_repository] = lambda: ai_repo
     application.dependency_overrides[get_llm] = lambda: llm
     application.dependency_overrides[get_agent_repository] = lambda: agent_repo
+    application.dependency_overrides[get_creative_repository] = lambda: creative_repo
+    application.dependency_overrides[get_meta_images] = lambda: meta_images
     return application
 
 

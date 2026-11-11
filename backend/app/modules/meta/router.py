@@ -8,6 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
 from app.core.errors import NotFoundError
+from app.modules.ai.repository import AiRepository
+from app.modules.ai.router import get_ai_repository
+from app.modules.creatives.repository import CreativeRepository
+from app.modules.creatives.router import get_creative_repository
 from app.modules.meta.launch import LaunchService
 from app.modules.meta.repository import MetaCampaignRepository, SqlMetaCampaignRepository
 from app.modules.organizations.deps import OrgContext, get_org_context, get_writable_org_context
@@ -50,6 +54,7 @@ class MetaCampaignOut(BaseModel):
     estado: str
     meta_campaign_id: str | None
     meta_adset_id: str | None
+    anuncios: int = 0  # anuncios creados en Meta (variantes de texto)
     error: str | None
 
 
@@ -84,8 +89,11 @@ async def launch_plan(
     events: EventRepository = Depends(get_event_repository),
     dispatcher: EventDispatcher = Depends(get_event_dispatcher),
     settings: Settings = Depends(get_settings),
+    creatives: CreativeRepository = Depends(get_creative_repository),
+    ai: AiRepository = Depends(get_ai_repository),
 ) -> LaunchOut:
-    event = await LaunchService(plans, events, dispatcher, settings).request_launch(ctx, plan_id)
+    svc = LaunchService(plans, events, dispatcher, settings, creatives, ai)
+    event = await svc.request_launch(ctx, plan_id)
     return LaunchOut(
         evento_id=event.id,
         estado=event.status,
@@ -123,6 +131,7 @@ async def meta_status(
                 estado=r.status,
                 meta_campaign_id=r.meta_campaign_id,
                 meta_adset_id=r.meta_adset_id,
+                anuncios=sum(1 for a in r.meta_ads if a.get("ad_id")),
                 error=r.last_error,
             )
             for r in await metas.list_for_plan(plan.id)

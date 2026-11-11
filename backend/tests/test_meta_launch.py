@@ -26,6 +26,19 @@ def _optimized_plan(client, auth, plan):
     assert (
         client.post(f"{BASE}/{plan['id']}/optimizar-presupuesto", headers=auth).status_code == 200
     )
+    # Foto + destino: requisitos para lanzar.
+    r = client.post(
+        f"{BASE}/{plan['id']}/creativos/imagen",
+        files={"imagen": ("pollo.jpg", b"\xff\xd8jpegdata", "image/jpeg")},
+        headers=auth,
+    )
+    assert r.status_code == 200, r.text
+    r = client.put(
+        f"{BASE}/{plan['id']}/creativos/destino",
+        json={"tipo": "WEB", "url": "https://donpepe.pe"},
+        headers=auth,
+    )
+    assert r.status_code == 200, r.text
 
 
 # ---------------- API: POST /lanzar ----------------

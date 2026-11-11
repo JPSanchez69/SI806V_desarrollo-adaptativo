@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, Text, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,6 +19,7 @@ class MetaCampaign:
     tipo_canal: str = ""
     meta_campaign_id: str | None = None
     meta_adset_id: str | None = None
+    meta_ads: list[dict[str, Any]] = field(default_factory=list)  # [{variante, creative_id, ad_id}]
     status: str = "DRAFT"
     last_error: str | None = None
     id: UUID | None = None
@@ -34,6 +36,7 @@ class MetaCampaignModel(Base):
     meta_adset_id: Mapped[str | None] = mapped_column(Text)
     meta_creative_id: Mapped[str | None] = mapped_column(Text)
     meta_ad_id: Mapped[str | None] = mapped_column(Text)
+    meta_ads: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(Text)
     last_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -63,6 +66,7 @@ class SqlMetaCampaignRepository:
                 channel_id=m.channel_id,
                 meta_campaign_id=m.meta_campaign_id,
                 meta_adset_id=m.meta_adset_id,
+                meta_ads=list(m.meta_ads or []),
                 status=m.status,
                 last_error=m.last_error,
                 updated_at=m.updated_at,
@@ -81,6 +85,7 @@ class SqlMetaCampaignRepository:
                     channel_id=row.channel_id,
                     meta_campaign_id=row.meta_campaign_id,
                     meta_adset_id=row.meta_adset_id,
+                    meta_ads=list(row.meta_ads),
                     status=row.status,
                     last_error=row.last_error,
                     created_at=now,
@@ -93,6 +98,7 @@ class SqlMetaCampaignRepository:
                 raise LookupError(f"meta_campaign {row.id} no existe")
             m.meta_campaign_id = row.meta_campaign_id
             m.meta_adset_id = row.meta_adset_id
+            m.meta_ads = [dict(a) for a in row.meta_ads]  # reasignar: SQLAlchemy detecta el cambio
             m.status = row.status
             m.last_error = row.last_error
         row.updated_at = now

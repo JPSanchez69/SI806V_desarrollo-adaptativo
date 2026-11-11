@@ -98,3 +98,7 @@ final usageProvider = FutureProvider.autoDispose<Usage>((ref) {
         hasta: hasta,
       );
 });
+
+final creativesProvider = FutureProvider.autoDispose.family<CreativesPreview, String>(
+  (ref, id) => ref.watch(apiProvider).creatives(id),
+);
