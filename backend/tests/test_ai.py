@@ -244,11 +244,22 @@ def test_uso_rango_invalido_400(client, auth, org):
 def test_rate_limit_global_429_y_health_exento(settings, ec_key, make_token):
     from fastapi.testclient import TestClient
 
+    from app.core.security import get_token_verifier
     from app.main import create_app
+    from app.modules.organizations.deps import get_org_repository
+    from tests.conftest import StaticKeyVerifier
+    from tests.fakes import FakeOrganizationRepository
 
     settings.app_role = "api"
     settings.api_rate_per_minute = 3
-    with TestClient(create_app(settings)) as c:
+    app = create_app(settings)
+    # Sin esto se construye el verificador real (requiere SUPABASE_URL, ausente en CI).
+    app.dependency_overrides[get_token_verifier] = lambda: StaticKeyVerifier(
+        settings, ec_key.public_key()
+    )
+    # Y sin esto /industrias consultaría la BD real (DATABASE_URL de .env en local).
+    app.dependency_overrides[get_org_repository] = FakeOrganizationRepository
+    with TestClient(app) as c:
         h = {"Authorization": f"Bearer {make_token()}"}
         codes = [c.get("/api/v1/industrias", headers=h).status_code for _ in range(4)]
         assert codes[-1] == 429
