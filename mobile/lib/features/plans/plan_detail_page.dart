@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../shared/ui.dart';
+import '../ai/ai_card.dart';
 
 const _canalIcon = {
   'FACEBOOK': Icons.facebook,
@@ -85,6 +86,8 @@ class PlanDetailPage extends ConsumerWidget {
                 plan: p,
                 run: (a, {ok}) => _run(context, ref, a, ok: ok),
               ),
+              const SizedBox(height: 12),
+              AiProposalCard(plan: p, onApplied: () => _refresh(ref)),
               const SizedBox(height: 12),
               _OptimizationCard(
                 plan: p,

@@ -27,7 +27,14 @@ class AdaptadsApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Al cambiar de sesión, se recargan perfil y organizaciones.
-    ref.listen(authStateProvider, (_, _) => ref.invalidate(meProvider));
+    // Solo en login/logout reales (no en el evento inicial ni en el refresh del token),
+    // para no pedir /me dos veces al abrir la app.
+    ref.listen(authStateProvider, (_, next) {
+      final event = next.value?.event;
+      if (event == AuthChangeEvent.signedIn || event == AuthChangeEvent.signedOut) {
+        ref.invalidate(meProvider);
+      }
+    });
 
     final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF1877F2));
     return MaterialApp.router(

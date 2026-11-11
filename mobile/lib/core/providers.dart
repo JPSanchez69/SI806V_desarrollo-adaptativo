@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'api.dart';
 import 'config.dart';
 import 'models.dart';
+import 'models_ai.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
@@ -71,3 +72,29 @@ final planProvider = FutureProvider.autoDispose.family<Plan, String>(
 final metaStatusProvider = FutureProvider.autoDispose.family<MetaStatus, String>(
   (ref, id) => ref.watch(apiProvider).metaStatus(id),
 );
+
+final latestProposalProvider = FutureProvider.autoDispose.family<Proposal?, String>(
+  (ref, id) => ref.watch(apiProvider).latestProposal(id),
+);
+
+/// Días hacia atrás del dashboard de uso (7, 30 o 90).
+class UsageRange extends Notifier<int> {
+  @override
+  int build() => 30;
+
+  void set(int days) => state = days;
+}
+
+final usageRangeProvider = NotifierProvider<UsageRange, int>(UsageRange.new);
+
+final usageProvider = FutureProvider.autoDispose<Usage>((ref) {
+  ref.watch(currentOrgProvider.select((o) => o?.id));
+  final days = ref.watch(usageRangeProvider);
+  final hasta = DateTime.now();
+  return ref
+      .watch(apiProvider)
+      .usage(
+        desde: hasta.subtract(Duration(days: days - 1)),
+        hasta: hasta,
+      );
+});

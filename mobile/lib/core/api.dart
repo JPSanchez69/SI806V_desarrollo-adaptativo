@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import 'models.dart';
+import 'models_ai.dart';
 
 /// Error de la API con el contrato de docs/03 (error, message, rule, details).
 class ApiException implements Exception {
@@ -189,6 +190,43 @@ class AdaptadsApi {
 
   Future<void> launch(String planId) =>
       _call(() => _dio.post('/api/v1/planes/$planId/lanzar'), (_) {});
+
+  // ---- Asistente IA y uso ----
+  Future<Proposal> propose(String planId) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/planes/$planId/propuesta',
+      options: Options(receiveTimeout: const Duration(seconds: 60)),
+    ),
+    (d) => Proposal.fromJson(_m(d)),
+  );
+
+  Future<Proposal?> latestProposal(String planId) async {
+    try {
+      return await _call(
+        () => _dio.get<dynamic>('/api/v1/planes/$planId/propuesta'),
+        (d) => Proposal.fromJson(_m(d)),
+      );
+    } on ApiException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<Plan> applyProposal(String planId, String proposalId) => _call(
+    () => _dio.post<dynamic>('/api/v1/planes/$planId/propuesta/$proposalId/aplicar'),
+    (d) => Plan.fromJson(_m(d)),
+  );
+
+  Future<Usage> usage({required DateTime desde, required DateTime hasta}) => _call(
+    () => _dio.get<dynamic>(
+      '/api/v1/uso',
+      queryParameters: {
+        'desde': desde.toIso8601String().substring(0, 10),
+        'hasta': hasta.toIso8601String().substring(0, 10),
+      },
+    ),
+    (d) => Usage.fromJson(_m(d)),
+  );
 
   Future<MetaStatus> metaStatus(String planId) =>
       _call(() => _dio.get('/api/v1/planes/$planId/meta'), (d) => MetaStatus.fromJson(_m(d)));

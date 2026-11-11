@@ -42,6 +42,25 @@ class Settings(BaseSettings):
     meta_country: str = "PE"
     meta_validate_only: bool = False  # true: Meta valida pero no crea nada
 
+    # IA generativa: Gemini en Vertex AI (ADR-009). Los modelos vigentes solo están
+    # disponibles para proyectos nuevos en el endpoint "global" (verificado 2026-11-11).
+    vertex_location: str = "global"
+    vertex_model: str = "gemini-3.5-flash-lite"
+    # Precio por 1M tokens (USD), pago por uso. Verificar en la página de precios de Vertex AI.
+    ai_price_input_per_mtok: float = 0.30
+    ai_price_output_per_mtok: float = 2.50
+    ai_thinking_level: str = "low"  # menos razonamiento interno = menos tokens de salida
+    usd_to_pen: float = 3.75
+    ai_timeout_s: float = 25.0
+    ai_max_concurrency: int = 4  # llamadas simultáneas al LLM por instancia
+    ai_rate_per_minute: int = 10  # propuestas por usuario por minuto
+    api_rate_per_minute: int = 120  # requests por usuario/IP por minuto (toda la API)
+    gcp_access_token: str = ""  # solo local; en Cloud Run se usa el metadata server
+
+    @property
+    def ai_configured(self) -> bool:
+        return bool(self.gcp_project and self.vertex_model)
+
     @property
     def meta_configured(self) -> bool:
         """La API solo necesita saber a qué cuenta/página apunta; el token vive en el worker."""
