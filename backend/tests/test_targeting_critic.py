@@ -250,3 +250,12 @@ async def test_lanzamiento_usa_publico_de_la_propuesta(handler_env):
     await h.handle(DomainEvent(p.organization_id, p.id, CAMPAIGN_LAUNCH_REQUESTED))
     assert ads.adsets[0]["targeting"]["geo_locations"] == {"subcities": [{"key": "2690391"}]}
     assert ads.adsets[0]["targeting"]["age_min"] == 22
+
+
+def test_superlativo_resta_y_coherencia_con_diagnostico():
+    p = Propuesta.model_validate(_prop([_canal(pct=100, textos=("El mejor pollo de Lima",))]))
+    graves, leves = reglas(
+        p, _plan(), contexto="Diagnóstico previo: etapa CRECIMIENTO, objetivo de marketing MENSAJES"
+    )
+    assert any("superlativo" in x for x in leves)
+    assert any("WHATSAPP" in x for x in graves)

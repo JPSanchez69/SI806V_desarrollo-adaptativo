@@ -21,6 +21,8 @@ _PROMESAS = re.compile(
     r"garantiza|100\s*%|el mejor del per[uú]|n[uú]mero 1|cura|sin riesgo|gratis para siempre",
     re.IGNORECASE,
 )
+# Superlativos no verificables: no se rechazan, pero restan puntaje y se piden corregir.
+_SUPERLATIVOS = re.compile(r"\b(el|la|los|las) mejor(es)?\b", re.IGNORECASE)
 _PRECIO = re.compile(r"(s/\s*\d|\d+\s*%\s*(de\s*)?(dscto|descuento|off))", re.IGNORECASE)
 
 OBJETIVOS_WHATSAPP = {"LEADS", "CONVERSIONES"}
@@ -58,11 +60,19 @@ def reglas(p: Propuesta, plan: Plan, contexto: str | None) -> tuple[list[str], l
                 leves.append(f"{c.tipo_canal}: un texto supera 125 caracteres.")
             if _PROMESAS.search(t):
                 graves.append(f"{c.tipo_canal}: promesa no verificable en «{t[:60]}».")
+            if _SUPERLATIVOS.search(t) and not _PROMESAS.search(t):
+                leves.append(f"{c.tipo_canal}: superlativo no verificable en «{t[:60]}».")
             if _PRECIO.search(t) and not (contexto and _PRECIO.search(contexto)):
                 graves.append(
                     f"{c.tipo_canal}: menciona precio/descuento que el negocio no indicó: "
                     f"«{t[:60]}»."
                 )
+    tipos = {c.tipo_canal for c in p.canales}
+    if contexto and "objetivo de marketing MENSAJES" in contexto and "WHATSAPP" not in tipos:
+        graves.append(
+            "El diagnóstico recomienda MENSAJES pero no hay canal WHATSAPP; inclúyelo "
+            "(objetivo LEADS) o justifica por qué no."
+        )
     pub = p.publico
     if not pub.meta_ubicaciones:
         leves.append("El público no tiene ubicaciones de Meta: usa buscar_ubicacion_meta.")

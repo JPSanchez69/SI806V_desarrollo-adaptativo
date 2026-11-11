@@ -43,6 +43,9 @@ Proceso:
 3. Si puedes, verifica el tamaño del público con estimar_alcance_meta.
 Reglas:
 - 1 a 3 canales con porcentajes que sumen 100; WhatsApp solo con objetivo LEADS o CONVERSIONES.
+- El canal WHATSAPP son anuncios en Facebook e Instagram cuyo botón ABRE UN CHAT de WhatsApp
+  (Click-to-WhatsApp). Si el negocio recibe pedidos o consultas por WhatsApp, o el diagnóstico
+  recomienda MENSAJES, inclúyelo: no basta con escribir "pide por WhatsApp" en otro canal.
 - Por canal: 2-3 textos principales (máx. 125 caracteres) y un titular (máx. 40).
 - Español peruano, claro, sin promesas exageradas ni datos inventados (precios, descuentos o
   direcciones solo si el negocio los dio).
