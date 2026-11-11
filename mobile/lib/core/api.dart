@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import 'models.dart';
+import 'models_agent.dart';
 import 'models_ai.dart';
 
 /// Error de la API con el contrato de docs/03 (error, message, rule, details).
@@ -190,6 +191,37 @@ class AdaptadsApi {
 
   Future<void> launch(String planId) =>
       _call(() => _dio.post('/api/v1/planes/$planId/lanzar'), (_) {});
+
+  // ---- Agente: entrevista y diagnóstico ----
+  static final _slow = Options(receiveTimeout: const Duration(seconds: 60));
+
+  Future<AgentSessionState> startInterview(String mensaje, {String? planId}) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/agente/sesiones',
+      data: {'mensaje': mensaje, 'plan_id': ?planId},
+      options: _slow,
+    ),
+    (d) => AgentSessionState.fromJson(_m(d)),
+  );
+
+  Future<AgentSessionState> answerInterview(
+    String sessionId, {
+    required String preguntaId,
+    Object? valor,
+    String? texto,
+  }) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/agente/sesiones/$sessionId/respuestas',
+      data: {'pregunta_id': preguntaId, 'valor': ?valor, 'texto': ?texto},
+      options: _slow,
+    ),
+    (d) => AgentSessionState.fromJson(_m(d)),
+  );
+
+  Future<AgentSessionState> finishInterview(String sessionId) => _call(
+    () => _dio.post<dynamic>('/api/v1/agente/sesiones/$sessionId/finalizar', options: _slow),
+    (d) => AgentSessionState.fromJson(_m(d)),
+  );
 
   // ---- Asistente IA y uso ----
   Future<Proposal> propose(String planId) => _call(

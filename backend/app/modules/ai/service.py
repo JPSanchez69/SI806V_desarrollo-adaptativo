@@ -19,6 +19,7 @@ from uuid import UUID, uuid4
 
 from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError, ServiceUnavailableError
+from app.modules.agent.repository import AgentRepository
 from app.modules.ai.agent import ProposalAgent
 from app.modules.ai.llm import LlmPort, cost_usd
 from app.modules.ai.proposal import Propuesta, plantilla
@@ -61,12 +62,33 @@ class ProposalService:
         ai: AiRepository,
         llm: LlmPort | None,
         settings: Settings,
+        agent_repo: AgentRepository | None = None,
     ) -> None:
         self._plans = plans
         self._orgs = orgs
         self._ai = ai
         self._llm = llm
         self._s = settings
+        self._agent_repo = agent_repo
+
+    async def _contexto(self, org_id: UUID) -> tuple[str | None, int]:
+        """Perfil del negocio + último diagnóstico → texto para el agente y versión (caché)."""
+        if self._agent_repo is None:
+            return None, 0
+        stored = await self._agent_repo.get_profile(org_id)
+        diag = await self._agent_repo.latest_diagnosis(org_id)
+        partes = []
+        if stored and stored.profile.resumen():
+            partes.append("Perfil del negocio (entrevista):\n" + stored.profile.resumen())
+        if diag:
+            embudo = ", ".join(
+                f"{f['fase']} {f['objetivo']} {f['porcentaje']}%" for f in diag.get("embudo", [])
+            )
+            partes.append(
+                f"Diagnóstico previo: etapa {diag.get('etapa')}, objetivo de marketing "
+                f"{diag.get('objetivo_marketing')}; embudo: {embudo}. {diag.get('resumen', '')}"
+            )
+        return ("\n\n".join(partes) or None), (stored.version if stored else 0)
 
     async def _plan(self, ctx: OrgContext, plan_id: UUID) -> Plan:
         plan = await self._plans.get(ctx.org_id, plan_id)
@@ -96,6 +118,8 @@ class ProposalService:
         plan = await self._plan(ctx, plan_id)
         model = self._llm.model if self._llm else "plantilla"
         data = self._input(ctx, plan, model)
+        contexto, perfil_version = await self._contexto(ctx.org_id)
+        data["perfil_version"] = perfil_version  # perfil nuevo → no reutilizar caché vieja
         input_hash = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
         usage = AiUsage(
             organization_id=ctx.org_id,
@@ -131,7 +155,9 @@ class ProposalService:
             except TimeoutError as exc:
                 raise ServiceUnavailableError("El asistente está ocupado; reintenta") from exc
             try:
-                agent = ProposalAgent(self._llm, plan, industry, ctx.organization.name)
+                agent = ProposalAgent(
+                    self._llm, plan, industry, ctx.organization.name, contexto=contexto
+                )
                 out = await asyncio.wait_for(agent.run(), timeout=self._s.ai_timeout_s)
                 propuesta = out.propuesta
                 usage.llm_calls = out.llm_calls

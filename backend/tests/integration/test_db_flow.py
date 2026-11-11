@@ -313,3 +313,71 @@ async def test_propuesta_ia_aplicar_y_uso_contra_supabase(db_session, settings, 
         assert t["latencia_p95"] is not None
         assert uso.json()["por_dia"][0]["solicitudes"] == 2
         assert {m["status"] for m in uso.json()["por_modelo"]} == {"OK", "CACHE"}
+
+
+async def test_entrevista_y_perfil_contra_supabase(db_session, settings, ec_key, make_token):
+    """Perfil versionado + sesión con JSONB actualizado paso a paso + diagnóstico."""
+    from app.core.config import get_settings as real_settings
+    from app.core.security import get_token_verifier
+    from app.modules.agent.deps import get_agent_repository
+    from app.modules.ai.router import get_ai_repository, get_llm
+    from tests.conftest import StaticKeyVerifier
+    from tests.fakes import FakeLlm
+    from tests.test_agent import DIAG_IA, _json
+
+    user_id = str(uuid.uuid4())
+    await db_session.execute(
+        text(
+            "insert into auth.users (id, aud, role, email) "
+            "values (:id, 'authenticated', 'authenticated', :e)"
+        ),
+        {"id": user_id, "e": f"it-{user_id[:8]}@adaptads.test"},
+    )
+    settings.database_url = real_settings().database_url
+    app = create_app(settings)
+    llm = FakeLlm(
+        [
+            _json({"descripcion": "Pollería", "ubicacion": {"distrito": "Los Olivos"}}),
+            _json(DIAG_IA),
+        ]
+    )
+
+    async def _session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = _session
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_token_verifier] = lambda: StaticKeyVerifier(
+        settings, ec_key.public_key()
+    )
+    app.dependency_overrides[get_llm] = lambda: llm
+    for dep in (get_org_repository, get_plan_repository, get_ai_repository, get_agent_repository):
+        app.dependency_overrides.pop(dep, None)
+
+    h = {"Authorization": f"Bearer {make_token(sub=user_id)}"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        await c.post("/api/v1/organizaciones", json={"nombre": "IT Agente"}, headers=h)
+        s = (
+            await c.post(
+                "/api/v1/agente/sesiones", json={"mensaje": "quiero ser conocido"}, headers=h
+            )
+        ).json()
+        assert s["pregunta"]["id"] == "atiende"
+        r = await c.post(
+            f"/api/v1/agente/sesiones/{s['id']}/respuestas",
+            json={"pregunta_id": "atiende", "valor": "LOCAL"},
+            headers=h,
+        )
+        assert r.status_code == 200, r.text
+        s2 = (await c.get(f"/api/v1/agente/sesiones/{s['id']}", headers=h)).json()
+        assert s2["preguntas_hechas"] == 1  # JSONB persistido entre requests
+        assert len(s2["mensajes"]) == len(r.json()["mensajes"])
+
+        fin = (await c.post(f"/api/v1/agente/sesiones/{s['id']}/finalizar", headers=h)).json()
+        assert fin["estado"] == "DIAGNOSTICADO" and fin["diagnostico"]["origen"] == "IA"
+
+        perfil = (await c.get("/api/v1/perfil-negocio", headers=h)).json()
+        assert perfil["perfil"]["ubicacion"]["atiende"] == "LOCAL"
+        assert perfil["version"] >= 2  # versionado
+        uso = (await c.get("/api/v1/uso", headers=h)).json()
+        assert uso["totales"]["solicitudes"] == 2  # extracción + diagnóstico

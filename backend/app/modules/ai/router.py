@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
 from app.core.errors import NotFoundError, ValidationAppError
+from app.modules.agent.deps import get_agent_repository
+from app.modules.agent.repository import AgentRepository
 from app.modules.ai.llm import LlmPort, VertexGeminiClient
 from app.modules.ai.proposal import Propuesta
 from app.modules.ai.repository import AiProposal, AiRepository, SqlAiRepository
@@ -41,8 +43,9 @@ def get_proposal_service(
     ai: AiRepository = Depends(get_ai_repository),
     llm: LlmPort | None = Depends(get_llm),
     settings: Settings = Depends(get_settings),
+    agent_repo: AgentRepository = Depends(get_agent_repository),
 ) -> ProposalService:
-    return ProposalService(plans, orgs, ai, llm, settings)
+    return ProposalService(plans, orgs, ai, llm, settings, agent_repo)
 
 
 class ProposalOut(BaseModel):
