@@ -88,11 +88,19 @@ class AgentOutcome:
 
 
 class ProposalAgent:
-    def __init__(self, llm: LlmPort, plan: Plan, industry: Industry | None, negocio: str) -> None:
+    def __init__(
+        self,
+        llm: LlmPort,
+        plan: Plan,
+        industry: Industry | None,
+        negocio: str,
+        contexto: str | None = None,
+    ) -> None:
         self._llm = llm
         self._plan = plan
         self._industry = industry
         self._negocio = negocio
+        self._contexto = contexto  # perfil del negocio + diagnóstico (memoria del agente)
 
     # ---- herramientas (reutilizan el dominio existente) ----
 
@@ -143,7 +151,8 @@ class ProposalAgent:
             f"Objetivo de la campaña: {p.objetivo}\n"
             f"Presupuesto total: {p.presupuesto_total} {p.moneda} "
             f"del {p.fecha_inicio} al {p.fecha_fin} ({p.dias} días)\n"
-            "Diseña la propuesta de campaña."
+            + (f"\n{self._contexto}\n" if self._contexto else "")
+            + "Diseña la propuesta de campaña coherente con el perfil y el diagnóstico."
         )
 
     async def run(self) -> AgentOutcome:

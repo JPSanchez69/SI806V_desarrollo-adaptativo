@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/models.dart';
 import '../../core/models_ai.dart';
@@ -42,10 +43,25 @@ class _AiProposalCardState extends ConsumerState<AiProposalCard> {
     );
     if (apply != true || !mounted) return;
     try {
-      await ref.read(apiProvider).applyProposal(widget.plan.id, p.id);
+      final api = ref.read(apiProvider);
+      await api.applyProposal(widget.plan.id, p.id);
+      // Flujo guiado: aplicar → optimizar → listo para lanzar.
+      var optimizado = true;
+      try {
+        await api.optimize(widget.plan.id, aplicar: true);
+      } catch (_) {
+        optimizado = false; // p. ej. presupuesto insuficiente: el usuario lo verá en Optimizar
+      }
       ref.invalidate(latestProposalProvider(widget.plan.id));
       widget.onApplied();
-      if (mounted) showInfo(context, 'Propuesta aplicada. Ahora puedes optimizar y lanzar.');
+      if (mounted) {
+        showInfo(
+          context,
+          optimizado
+              ? 'Propuesta aplicada y presupuesto optimizado. Ya puedes lanzar a Meta.'
+              : 'Propuesta aplicada. Revisa la optimización antes de lanzar.',
+        );
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -78,7 +94,14 @@ class _AiProposalCardState extends ConsumerState<AiProposalCard> {
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.push('/asistente?plan=${widget.plan.id}'),
+                icon: const Icon(Icons.forum_outlined, size: 18),
+                label: const Text('Entrevista: cuéntale al agente sobre tu negocio'),
+              ),
+            ),
             if (_loading) ...[
               const LinearProgressIndicator(),
               const SizedBox(height: 8),

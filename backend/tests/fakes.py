@@ -229,7 +229,12 @@ class FakeLlm:
     async def generate(
         self, *, system, contents, tools=None, response_schema=None, max_output_tokens=1024
     ):
-        self.requests.append({"tools": bool(tools), "schema": bool(response_schema)})
+        texto = " ".join(
+            part.get("text", "") for c in contents for part in c.get("parts", []) if "text" in part
+        )
+        self.requests.append(
+            {"tools": bool(tools), "schema": bool(response_schema), "system": system, "text": texto}
+        )
         item = self.script.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -280,6 +285,50 @@ class FakeAiRepository:
             "por_dia": [],
             "por_modelo": [],
         }
+
+    async def commit(self):
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Agente (perfil + sesiones)
+# ---------------------------------------------------------------------------
+
+from app.modules.agent.repository import StoredProfile  # noqa: E402
+
+
+class FakeAgentRepository:
+    def __init__(self) -> None:
+        self.profiles: dict[UUID, StoredProfile] = {}
+        self.sessions: dict[UUID, object] = {}
+
+    async def get_profile(self, org_id):
+        st = self.profiles.get(org_id)
+        return copy.deepcopy(st) if st else None
+
+    async def save_profile(self, org_id, profile, completeness, user_id):
+        prev = self.profiles.get(org_id)
+        st = StoredProfile(copy.deepcopy(profile), (prev.version + 1) if prev else 1, completeness)
+        self.profiles[org_id] = st
+        return copy.deepcopy(st)
+
+    async def add_session(self, s):
+        self.sessions[s.id] = copy.deepcopy(s)
+
+    async def get_session(self, org_id, session_id):
+        s = self.sessions.get(session_id)
+        return copy.deepcopy(s) if s and s.organization_id == org_id else None
+
+    async def save_session(self, s):
+        self.sessions[s.id] = copy.deepcopy(s)
+
+    async def latest_diagnosis(self, org_id):
+        ds = [
+            s.diagnosis
+            for s in self.sessions.values()
+            if s.organization_id == org_id and s.diagnosis
+        ]
+        return ds[-1] if ds else None
 
     async def commit(self):
         pass

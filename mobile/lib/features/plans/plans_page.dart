@@ -77,10 +77,24 @@ class _PlansScaffold extends ConsumerWidget {
           _LogoutButton(),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/planes/nuevo'),
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo plan'),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'manual',
+            tooltip: 'Crear plan manualmente',
+            onPressed: () => context.push('/planes/nuevo'),
+            child: const Icon(Icons.edit_note),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionButton.extended(
+            heroTag: 'asistente',
+            onPressed: () => context.push('/asistente'),
+            icon: const Icon(Icons.psychology_alt_outlined),
+            label: const Text('Crear con asistente'),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(plansProvider.future),

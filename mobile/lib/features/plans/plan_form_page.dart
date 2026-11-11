@@ -9,9 +9,12 @@ import '../../shared/ui.dart';
 
 /// Crear (planId == null) o editar un plan. Valida igual que la API (400 local).
 class PlanFormPage extends ConsumerStatefulWidget {
-  const PlanFormPage({this.planId, super.key});
+  const PlanFormPage({this.planId, this.initialObjetivo, super.key});
 
   final String? planId;
+
+  /// Objetivo sugerido por el diagnóstico del agente (plan nuevo).
+  final String? initialObjetivo;
 
   @override
   ConsumerState<PlanFormPage> createState() => _PlanFormPageState();
@@ -22,7 +25,7 @@ class _PlanFormPageState extends ConsumerState<PlanFormPage> {
   final _nombre = TextEditingController();
   final _presupuesto = TextEditingController();
   final _descripcion = TextEditingController();
-  String _objetivo = 'LEADS';
+  late String _objetivo = widget.initialObjetivo ?? 'LEADS';
   DateTime? _inicio;
   DateTime? _fin;
   bool _saving = false;

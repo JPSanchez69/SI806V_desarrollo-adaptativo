@@ -10,6 +10,7 @@ import '../features/organizations/onboarding_page.dart';
 import '../features/plans/plan_detail_page.dart';
 import '../features/plans/plan_form_page.dart';
 import '../features/plans/plans_page.dart';
+import '../features/agent/interview_page.dart';
 import '../features/usage/usage_page.dart';
 import 'providers.dart';
 
@@ -48,10 +49,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/uso', builder: (_, _) => const UsagePage()),
       GoRoute(
+        path: '/asistente',
+        builder: (_, s) => InterviewPage(planId: s.uri.queryParameters['plan']),
+      ),
+      GoRoute(
         path: '/',
         builder: (_, _) => const PlansPage(),
         routes: [
-          GoRoute(path: 'planes/nuevo', builder: (_, _) => const PlanFormPage()),
+          GoRoute(
+            path: 'planes/nuevo',
+            builder: (_, s) => PlanFormPage(
+              initialObjetivo: (s.extra as Map<String, dynamic>?)?['objetivo'] as String?,
+            ),
+          ),
           GoRoute(
             path: 'planes/:id',
             builder: (_, s) => PlanDetailPage(planId: s.pathParameters['id']!),
