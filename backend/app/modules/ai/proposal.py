@@ -1,7 +1,7 @@
 """Formato de la propuesta (lo que devuelve el agente) + plantilla de respaldo."""
 
 from decimal import ROUND_DOWN, Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -10,18 +10,50 @@ from app.shared.types import Objetivo, TipoCanal
 
 CENT = Decimal("0.01")
 
+# Llamados a la acción de Meta que usamos (subconjunto).
+Cta = Literal[
+    "LEARN_MORE", "SEND_MESSAGE", "WHATSAPP_MESSAGE", "ORDER_NOW", "CONTACT_US", "SHOP_NOW"
+]
+CTA_POR_DEFECTO = {
+    "FACEBOOK": "LEARN_MORE",
+    "INSTAGRAM": "LEARN_MORE",
+    "WHATSAPP": "WHATSAPP_MESSAGE",
+}
+
 
 class CanalPropuesto(BaseModel):
     tipo_canal: TipoCanal
     objetivo: Objetivo
     porcentaje: float = Field(ge=1, le=100)
     justificacion: str = Field(max_length=400)
-    textos: list[str] = Field(min_length=1, max_length=3)
+    textos: list[str] = Field(min_length=1, max_length=3)  # texto principal (variantes A/B)
+    titular: str = Field(default="", max_length=60)
+    cta: Cta | None = None
 
     @field_validator("textos")
     @classmethod
     def _recorta(cls, v: list[str]) -> list[str]:
         return [t.strip()[:150] for t in v if t.strip()][:3] or ["Conoce nuestra propuesta"]
+
+    @model_validator(mode="after")
+    def _cta(self) -> "CanalPropuesto":
+        if self.tipo_canal == "WHATSAPP":
+            self.cta = "WHATSAPP_MESSAGE"  # Click-to-WhatsApp siempre abre el chat
+        elif self.cta is None or self.cta == "WHATSAPP_MESSAGE":
+            self.cta = CTA_POR_DEFECTO[self.tipo_canal]  # type: ignore[assignment]
+        self.titular = self.titular.strip()[:40]
+        return self
+
+
+class UbicacionMeta(BaseModel):
+    key: str
+    name: str
+    tipo: str  # city | subcity | neighborhood | region
+
+
+class InteresMeta(BaseModel):
+    id: str
+    name: str
 
 
 class Publico(BaseModel):
@@ -29,6 +61,10 @@ class Publico(BaseModel):
     edad_max: int = Field(ge=18, le=65)
     ubicaciones: list[str] = Field(min_length=1, max_length=5)
     intereses: list[str] = Field(default_factory=list, max_length=8)
+    # Segmentación real de Meta (solo claves/ids devueltos por las herramientas de búsqueda).
+    meta_ubicaciones: list[UbicacionMeta] = Field(default_factory=list, max_length=10)
+    meta_intereses: list[InteresMeta] = Field(default_factory=list, max_length=10)
+    audiencia_estimada: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def _rango(self) -> "Publico":
@@ -42,6 +78,7 @@ class Propuesta(BaseModel):
     canales: list[CanalPropuesto] = Field(min_length=1, max_length=3)
     publico: Publico
     recomendaciones: list[str] = Field(default_factory=list, max_length=5)
+    calidad: dict[str, Any] | None = None  # resultado de la autocrítica
 
     @model_validator(mode="after")
     def _normaliza(self) -> "Propuesta":
@@ -81,8 +118,27 @@ RESPONSE_SCHEMA: dict[str, Any] = {
                     "porcentaje": {"type": "NUMBER"},
                     "justificacion": {"type": "STRING"},
                     "textos": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "titular": {"type": "STRING"},
+                    "cta": {
+                        "type": "STRING",
+                        "enum": [
+                            "LEARN_MORE",
+                            "SEND_MESSAGE",
+                            "WHATSAPP_MESSAGE",
+                            "ORDER_NOW",
+                            "CONTACT_US",
+                            "SHOP_NOW",
+                        ],
+                    },
                 },
-                "required": ["tipo_canal", "objetivo", "porcentaje", "justificacion", "textos"],
+                "required": [
+                    "tipo_canal",
+                    "objetivo",
+                    "porcentaje",
+                    "justificacion",
+                    "textos",
+                    "titular",
+                ],
             },
         },
         "publico": {
@@ -92,6 +148,26 @@ RESPONSE_SCHEMA: dict[str, Any] = {
                 "edad_max": {"type": "INTEGER"},
                 "ubicaciones": {"type": "ARRAY", "items": {"type": "STRING"}},
                 "intereses": {"type": "ARRAY", "items": {"type": "STRING"}},
+                "meta_ubicaciones": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "key": {"type": "STRING"},
+                            "name": {"type": "STRING"},
+                            "tipo": {"type": "STRING"},
+                        },
+                        "required": ["key", "name", "tipo"],
+                    },
+                },
+                "meta_intereses": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {"id": {"type": "STRING"}, "name": {"type": "STRING"}},
+                        "required": ["id", "name"],
+                    },
+                },
             },
             "required": ["edad_min", "edad_max", "ubicaciones"],
         },

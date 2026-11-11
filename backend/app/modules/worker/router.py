@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
+from app.modules.ai.repository import SqlAiRepository
 from app.modules.meta.graph import MetaAdsPort, MetaGraphClient
 from app.modules.meta.launch import LaunchCampaignHandler
 from app.modules.meta.repository import SqlMetaCampaignRepository
@@ -58,8 +59,15 @@ async def process_event(
     await events.commit()
 
     if event.type == CAMPAIGN_LAUNCH_REQUESTED:
+        aplicada = await SqlAiRepository(session).latest_applied(
+            event.organization_id, event.aggregate_id
+        )
         handler = LaunchCampaignHandler(
-            SqlPlanRepository(session), SqlMetaCampaignRepository(session), ads, settings
+            SqlPlanRepository(session),
+            SqlMetaCampaignRepository(session),
+            ads,
+            settings,
+            publico=(aplicada.output.get("publico") if aplicada else None),
         )
         try:
             outcome = await handler.handle(event)

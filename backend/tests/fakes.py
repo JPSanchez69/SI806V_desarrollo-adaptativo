@@ -261,6 +261,10 @@ class FakeAiRepository:
         ps = [p for p in self.proposals.values() if p.plan_id == plan_id]
         return copy.deepcopy(ps[-1]) if ps else None
 
+    async def latest_applied(self, org_id, plan_id):
+        ps = [p for p in self.proposals.values() if p.plan_id == plan_id and p.applied_at]
+        return copy.deepcopy(ps[-1]) if ps else None
+
     async def find_cached(self, org_id, input_hash, ttl):
         for p in reversed(list(self.proposals.values())):
             if p.organization_id == org_id and p.input_hash == input_hash and p.source == "IA":

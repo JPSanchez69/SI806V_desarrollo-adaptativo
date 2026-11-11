@@ -85,6 +85,7 @@ class AiRepository(Protocol):
     async def add_proposal(self, p: AiProposal) -> None: ...
     async def get_proposal(self, org_id: UUID, plan_id: UUID, pid: UUID) -> AiProposal | None: ...
     async def latest_proposal(self, org_id: UUID, plan_id: UUID) -> AiProposal | None: ...
+    async def latest_applied(self, org_id: UUID, plan_id: UUID) -> AiProposal | None: ...
     async def find_cached(
         self, org_id: UUID, input_hash: str, ttl: timedelta
     ) -> AiProposal | None: ...
@@ -178,6 +179,19 @@ class SqlAiRepository:
                 AiProposalModel.plan_id == plan_id,
                 AiProposalModel.organization_id == org_id,
             )
+        )
+        return _proposal(m) if m else None
+
+    async def latest_applied(self, org_id: UUID, plan_id: UUID) -> AiProposal | None:
+        m = await self._s.scalar(
+            select(AiProposalModel)
+            .where(
+                AiProposalModel.plan_id == plan_id,
+                AiProposalModel.organization_id == org_id,
+                AiProposalModel.applied_at.is_not(None),
+            )
+            .order_by(AiProposalModel.applied_at.desc())
+            .limit(1)
         )
         return _proposal(m) if m else None
 

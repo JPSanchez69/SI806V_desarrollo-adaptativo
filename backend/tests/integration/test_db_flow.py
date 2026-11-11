@@ -309,7 +309,7 @@ async def test_propuesta_ia_aplicar_y_uso_contra_supabase(db_session, settings, 
         assert uso.status_code == 200, uso.text
         t = uso.json()["totales"]
         assert t["solicitudes"] == 2 and t["desde_cache"] == 1
-        assert t["tokens_entrada"] == 1800 and t["tokens_salida"] == 345
+        assert t["tokens_entrada"] == 2000 and t["tokens_salida"] == 395
         assert t["latencia_p95"] is not None
         assert uso.json()["por_dia"][0]["solicitudes"] == 2
         assert {m["status"] for m in uso.json()["por_modelo"]} == {"OK", "CACHE"}

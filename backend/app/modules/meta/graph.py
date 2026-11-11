@@ -36,6 +36,16 @@ class MetaAdsPort(Protocol):
     async def create_adset(self, ad_account: str, params: dict[str, Any]) -> str | None: ...
 
 
+class MetaSearchPort(Protocol):
+    """Lecturas de segmentación (sin efectos): las usa el agente al proponer."""
+
+    async def search_geo(self, q: str, country: str) -> list[dict[str, Any]]: ...
+    async def search_interests(self, q: str) -> list[dict[str, Any]]: ...
+    async def delivery_estimate(
+        self, ad_account: str, targeting: dict[str, Any], goal: str
+    ) -> dict[str, Any] | None: ...
+
+
 def _encode(params: dict[str, Any]) -> dict[str, str]:
     """Graph API recibe form-data; listas/dicts van como JSON."""
     out: dict[str, str] = {}
@@ -65,15 +75,17 @@ class MetaGraphClient:
         self._validate_only = validate_only
         self._http = http
 
-    async def _post(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def _request(
+        self, method: str, path: str, params: dict[str, Any], timeout: float = 30
+    ) -> dict[str, Any]:
         data = _encode(params)
-        if self._validate_only:
-            data["execution_options"] = '["validate_only"]'
-        client = self._http or httpx.AsyncClient(timeout=30)
+        client = self._http or httpx.AsyncClient(timeout=timeout)
         try:
-            res = await client.post(
+            res = await client.request(
+                method,
                 f"{GRAPH_URL}/{self._version}/{path}",
-                data=data,
+                data=data if method == "POST" else None,
+                params=data if method == "GET" else None,
                 headers={"Authorization": f"Bearer {self._token}"},
             )
         except httpx.HTTPError as exc:
@@ -81,6 +93,69 @@ class MetaGraphClient:
         finally:
             if self._http is None:
                 await client.aclose()
+        return self._check(res)
+
+    async def _post(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
+        if self._validate_only:
+            params = {**params, "execution_options": ["validate_only"]}
+        return await self._request("POST", path, params)
+
+    async def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("GET", path, params, timeout=10)
+
+    # ---- Lectura: segmentación y estimación (las usa el agente al proponer) ----
+
+    async def search_geo(self, q: str, country: str) -> list[dict[str, Any]]:
+        body = await self._get(
+            "search",
+            {
+                "type": "adgeolocation",
+                "q": q,
+                "country_code": country,
+                "location_types": ["city", "subcity", "neighborhood", "region"],
+                "limit": 6,
+            },
+        )
+        return [
+            {
+                "key": str(x.get("key")),
+                "name": x.get("name"),
+                "tipo": x.get("type"),
+                "region": x.get("region"),
+            }
+            for x in body.get("data", [])
+            if x.get("key")
+        ]
+
+    async def search_interests(self, q: str) -> list[dict[str, Any]]:
+        body = await self._get(
+            "search", {"type": "adinterest", "q": q, "locale": "es_LA", "limit": 6}
+        )
+        return [
+            {
+                "id": str(x.get("id")),
+                "name": x.get("name"),
+                "audiencia": x.get("audience_size_upper_bound") or x.get("audience_size"),
+            }
+            for x in body.get("data", [])
+            if x.get("id")
+        ]
+
+    async def delivery_estimate(
+        self, ad_account: str, targeting: dict[str, Any], goal: str
+    ) -> dict[str, Any] | None:
+        body = await self._get(
+            f"{ad_account}/delivery_estimate",
+            {"targeting_spec": targeting, "optimization_goal": goal},
+        )
+        data = (body.get("data") or [{}])[0]
+        lo, hi = data.get("estimate_mau_lower_bound"), data.get("estimate_mau_upper_bound")
+        if lo is None and hi is None:
+            return None
+        return {"audiencia_min": lo, "audiencia_max": hi, "listo": data.get("estimate_ready")}
+
+    @staticmethod
+    def _check(res: httpx.Response) -> dict[str, Any]:
         body = res.json() if res.content else {}
         if res.status_code >= 400 or "error" in body:
             err = body.get("error", {})

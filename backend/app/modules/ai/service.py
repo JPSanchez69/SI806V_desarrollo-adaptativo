@@ -24,6 +24,7 @@ from app.modules.ai.agent import ProposalAgent
 from app.modules.ai.llm import LlmPort, cost_usd
 from app.modules.ai.proposal import Propuesta, plantilla
 from app.modules.ai.repository import AiProposal, AiRepository, AiUsage
+from app.modules.meta.graph import MetaSearchPort
 from app.modules.organizations.deps import OrgContext
 from app.modules.organizations.repository import OrganizationRepository
 from app.modules.plans.domain import Channel, Plan
@@ -63,6 +64,7 @@ class ProposalService:
         llm: LlmPort | None,
         settings: Settings,
         agent_repo: AgentRepository | None = None,
+        meta: MetaSearchPort | None = None,
     ) -> None:
         self._plans = plans
         self._orgs = orgs
@@ -70,6 +72,7 @@ class ProposalService:
         self._llm = llm
         self._s = settings
         self._agent_repo = agent_repo
+        self._meta = meta
 
     async def _contexto(self, org_id: UUID) -> tuple[str | None, int]:
         """Perfil del negocio + último diagnóstico → texto para el agente y versión (caché)."""
@@ -156,7 +159,14 @@ class ProposalService:
                 raise ServiceUnavailableError("El asistente está ocupado; reintenta") from exc
             try:
                 agent = ProposalAgent(
-                    self._llm, plan, industry, ctx.organization.name, contexto=contexto
+                    self._llm,
+                    plan,
+                    industry,
+                    ctx.organization.name,
+                    contexto=contexto,
+                    meta=self._meta,
+                    ad_account=self._s.meta_ad_account_id,
+                    country=self._s.meta_country,
                 )
                 out = await asyncio.wait_for(agent.run(), timeout=self._s.ai_timeout_s)
                 propuesta = out.propuesta
