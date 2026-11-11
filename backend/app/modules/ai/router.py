@@ -15,6 +15,7 @@ from app.modules.ai.llm import LlmPort, VertexGeminiClient
 from app.modules.ai.proposal import Propuesta
 from app.modules.ai.repository import AiProposal, AiRepository, SqlAiRepository
 from app.modules.ai.service import ProposalService
+from app.modules.meta.graph import MetaGraphClient, MetaSearchPort
 from app.modules.organizations.deps import (
     OrgContext,
     get_org_context,
@@ -37,6 +38,13 @@ def get_llm(settings: Settings = Depends(get_settings)) -> LlmPort | None:
     return VertexGeminiClient(settings) if settings.ai_configured else None
 
 
+def get_meta_search(settings: Settings = Depends(get_settings)) -> MetaSearchPort | None:
+    """Búsquedas de segmentación de Meta (solo lectura) si la API tiene el token."""
+    if not settings.meta_access_token:
+        return None
+    return MetaGraphClient(settings.meta_access_token, settings.meta_api_version)
+
+
 def get_proposal_service(
     plans: PlanRepository = Depends(get_plan_repository),
     orgs: OrganizationRepository = Depends(get_org_repository),
@@ -44,8 +52,9 @@ def get_proposal_service(
     llm: LlmPort | None = Depends(get_llm),
     settings: Settings = Depends(get_settings),
     agent_repo: AgentRepository = Depends(get_agent_repository),
+    meta: MetaSearchPort | None = Depends(get_meta_search),
 ) -> ProposalService:
-    return ProposalService(plans, orgs, ai, llm, settings, agent_repo)
+    return ProposalService(plans, orgs, ai, llm, settings, agent_repo, meta)
 
 
 class ProposalOut(BaseModel):

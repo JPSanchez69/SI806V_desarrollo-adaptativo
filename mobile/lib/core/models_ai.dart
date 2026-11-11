@@ -9,6 +9,7 @@ class ProposedChannel {
     required this.porcentaje,
     required this.justificacion,
     required this.textos,
+    this.titular = '',
   });
 
   factory ProposedChannel.fromJson(Map<String, dynamic> j) => ProposedChannel(
@@ -17,6 +18,7 @@ class ProposedChannel {
     porcentaje: _d(j['porcentaje']),
     justificacion: j['justificacion'] as String,
     textos: (j['textos'] as List).cast<String>(),
+    titular: (j['titular'] as String?) ?? '',
   );
 
   final String tipoCanal;
@@ -24,6 +26,7 @@ class ProposedChannel {
   final double porcentaje;
   final String justificacion;
   final List<String> textos;
+  final String titular;
 }
 
 class Proposal {
@@ -38,6 +41,11 @@ class Proposal {
     required this.ubicaciones,
     required this.intereses,
     required this.recomendaciones,
+    this.ubicacionesMeta = const [],
+    this.interesesMeta = const [],
+    this.puntaje,
+    this.aprobada,
+    this.audienciaMax,
     this.aplicada,
   });
 
@@ -58,6 +66,16 @@ class Proposal {
       ubicaciones: (pub['ubicaciones'] as List).cast<String>(),
       intereses: ((pub['intereses'] as List?) ?? const []).cast<String>(),
       recomendaciones: ((p['recomendaciones'] as List?) ?? const []).cast<String>(),
+      ubicacionesMeta: ((pub['meta_ubicaciones'] as List?) ?? const [])
+          .map((u) => (u as Map<String, dynamic>)['name'] as String)
+          .toList(),
+      interesesMeta: ((pub['meta_intereses'] as List?) ?? const [])
+          .map((i) => (i as Map<String, dynamic>)['name'] as String)
+          .toList(),
+      puntaje: ((p['calidad'] as Map<String, dynamic>?)?['puntaje'] as num?)?.toDouble(),
+      aprobada: (p['calidad'] as Map<String, dynamic>?)?['aprobada'] as bool?,
+      audienciaMax: ((pub['audiencia_estimada'] as Map<String, dynamic>?)?['audiencia_max'] as num?)
+          ?.toInt(),
     );
   }
 
@@ -72,6 +90,11 @@ class Proposal {
   final List<String> ubicaciones;
   final List<String> intereses;
   final List<String> recomendaciones;
+  final List<String> ubicacionesMeta; // segmentación real de Meta
+  final List<String> interesesMeta;
+  final double? puntaje; // autocrítica 0-10
+  final bool? aprobada;
+  final int? audienciaMax;
 
   bool get esIA => origen == 'IA';
 }

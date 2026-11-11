@@ -77,6 +77,12 @@ def _guion_ok() -> list:
         LlmResult(
             parts=[{"text": json.dumps(PROPUESTA_JSON)}], input_tokens=600, output_tokens=300
         ),
+        # Crítico (rúbrica): aprueba → no hay iteraciones de corrección.
+        LlmResult(
+            parts=[{"text": json.dumps({"puntaje": 8.5, "problemas": []})}],
+            input_tokens=200,
+            output_tokens=50,
+        ),
     ]
 
 
@@ -131,11 +137,11 @@ def test_propuesta_con_ia_usa_herramientas_y_registra_uso(client, auth, plan, ll
     assert body["modelo"] == "fake-gemini"
     assert body["propuesta"]["canales"][0]["tipo_canal"] == "INSTAGRAM"
     # 3 turnos con herramientas + 1 final con esquema JSON
-    assert [r["tools"] for r in llm.requests] == [True, True, True, False]
-    assert llm.requests[-1]["schema"] is True
+    assert [r["tools"] for r in llm.requests] == [True, True, True, False, False]
+    assert llm.requests[-2]["schema"] and llm.requests[-1]["schema"]
     u = ai_repo.usage[-1]
-    assert (u.status, u.llm_calls, u.input_tokens, u.output_tokens) == ("OK", 4, 1800, 345)
-    assert u.cost_usd == pytest.approx(1800 / 1e6 * 0.30 + 345 / 1e6 * 2.50)
+    assert (u.status, u.llm_calls, u.input_tokens, u.output_tokens) == ("OK", 5, 2000, 395)
+    assert u.cost_usd == pytest.approx(2000 / 1e6 * 0.30 + 395 / 1e6 * 2.50)
 
 
 def test_misma_entrada_sale_de_cache_sin_tokens(client, auth, plan, llm, ai_repo):
@@ -144,7 +150,7 @@ def test_misma_entrada_sale_de_cache_sin_tokens(client, auth, plan, llm, ai_repo
     second = client.post(f"{BASE}/{plan['id']}/propuesta", headers=auth).json()
     assert second["id"] == first["id"]
     assert ai_repo.usage[-1].status == "CACHE"
-    assert len(llm.requests) == 4  # no hubo nuevas llamadas al modelo
+    assert len(llm.requests) == 5  # no hubo nuevas llamadas al modelo
 
 
 def test_si_el_modelo_falla_usa_plantilla(client, auth, plan, llm, ai_repo):
@@ -229,7 +235,7 @@ def test_uso_resume_tokens_y_costo_en_soles(client, auth, plan, llm):
     assert res.status_code == 200
     t = res.json()["totales"]
     assert t["solicitudes"] == 1
-    assert t["tokens_entrada"] == 1800
+    assert t["tokens_entrada"] == 2000
     assert t["costo_pen"] == pytest.approx(round(t["costo_usd"] * 3.75, 4))
 
 

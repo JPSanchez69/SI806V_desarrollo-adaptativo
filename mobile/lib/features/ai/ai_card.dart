@@ -171,6 +171,19 @@ class _ProposalSheet extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text('Propuesta de campaña', style: t.titleLarge)),
+              if (p.puntaje != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Chip(
+                    visualDensity: VisualDensity.compact,
+                    side: BorderSide.none,
+                    avatar: Icon(
+                      p.aprobada == true ? Icons.verified_outlined : Icons.rule,
+                      size: 18,
+                    ),
+                    label: Text('Calidad ${p.puntaje!.toStringAsFixed(1)}/10'),
+                  ),
+                ),
               _OriginChip(p),
             ],
           ),
@@ -191,6 +204,7 @@ class _ProposalSheet extends StatelessWidget {
                       '${money(plan.presupuestoTotal * c.porcentaje / 100, plan.moneda)}',
                       style: t.titleSmall,
                     ),
+                    if (c.titular.isNotEmpty) Text('Titular: ${c.titular}', style: t.bodyMedium),
                     Text('${objetivos[c.objetivo]} — ${c.justificacion}', style: t.bodySmall),
                     const SizedBox(height: 8),
                     for (final txt in c.textos)
@@ -211,6 +225,16 @@ class _ProposalSheet extends StatelessWidget {
             ),
           const SizedBox(height: 16),
           Text('Público sugerido', style: t.titleMedium),
+          if (p.ubicacionesMeta.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Segmentación en Meta: ${p.ubicacionesMeta.join(', ')}'
+                '${p.interesesMeta.isNotEmpty ? ' · intereses: ${p.interesesMeta.join(', ')}' : ''}'
+                '${p.audienciaMax != null ? ' · hasta ${fmtInt(p.audienciaMax)} personas' : ''}',
+                style: t.bodySmall,
+              ),
+            ),
           const SizedBox(height: 4),
           Text('Edad: ${p.edadMin}–${p.edadMax} · ${p.ubicaciones.join(', ')}'),
           if (p.intereses.isNotEmpty)

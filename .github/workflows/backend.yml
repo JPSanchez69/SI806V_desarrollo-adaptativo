@@ -123,8 +123,11 @@ jobs:
             TASKS_INVOKER_SA=${{ vars.GCP_RUNTIME_SA }}
             META_AD_ACCOUNT_ID=${{ vars.META_AD_ACCOUNT_ID }}
             META_PAGE_ID=${{ vars.META_PAGE_ID }}
+            META_API_VERSION=${{ vars.META_API_VERSION }}
+          # La API usa el token de Meta solo para búsquedas de segmentación (lectura).
           secrets: |-
             DATABASE_URL=database-url:latest
+            META_ACCESS_TOKEN=meta-access-token:latest
 
       - name: Smoke test
         run: |

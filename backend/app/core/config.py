@@ -51,7 +51,8 @@ class Settings(BaseSettings):
     ai_price_output_per_mtok: float = 2.50
     ai_thinking_level: str = "low"  # menos razonamiento interno = menos tokens de salida
     usd_to_pen: float = 3.75
-    ai_timeout_s: float = 25.0
+    # Agente con herramientas de Meta + autocrítica: ~35 s medidos con Gemini real.
+    ai_timeout_s: float = 60.0
     ai_max_concurrency: int = 4  # llamadas simultáneas al LLM por instancia
     ai_rate_per_minute: int = 10  # propuestas por usuario por minuto
     api_rate_per_minute: int = 120  # requests por usuario/IP por minuto (toda la API)

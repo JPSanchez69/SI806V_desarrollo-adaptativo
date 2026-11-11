@@ -6,6 +6,7 @@
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 from app.core.config import Settings
@@ -83,11 +84,13 @@ class LaunchCampaignHandler:
         metas: MetaCampaignRepository,
         ads: MetaAdsPort,
         settings: Settings,
+        publico: dict[str, Any] | None = None,
     ) -> None:
         self._plans = plans
         self._metas = metas
         self._ads = ads
         self._s = settings
+        self._publico = publico  # público de la propuesta aplicada (claves de Meta)
 
     async def handle(self, event: DomainEvent) -> LaunchOutcome:
         outcome = LaunchOutcome()
@@ -122,6 +125,7 @@ class LaunchCampaignHandler:
                                 page_id=self._s.meta_page_id,
                                 country=self._s.meta_country,
                                 now=now,
+                                publico=self._publico,
                             ),
                         )
                     row.status, row.last_error = "PAUSED", None

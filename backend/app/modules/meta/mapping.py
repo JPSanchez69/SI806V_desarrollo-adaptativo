@@ -73,6 +73,54 @@ def build_campaign_params(plan: Plan, channel: Channel) -> dict[str, Any]:
     }
 
 
+_GEO_FIELD = {
+    "city": "cities",
+    "subcity": "subcities",
+    "neighborhood": "neighborhoods",
+    "region": "regions",
+}
+
+
+def targeting_meta(
+    ubicaciones: list[dict[str, Any]],
+    intereses: list[dict[str, Any]],
+    edad_min: int,
+    edad_max: int,
+) -> dict[str, Any]:
+    """Público (claves de Meta) → targeting_spec. Lo usan el agente (estimación) y el ad set."""
+    geo: dict[str, list[dict[str, str]]] = {}
+    for u in ubicaciones:
+        geo.setdefault(_GEO_FIELD.get(u.get("tipo", ""), "cities"), []).append({"key": u["key"]})
+    spec: dict[str, Any] = {
+        "geo_locations": geo,
+        "age_min": edad_min,
+        "age_max": edad_max,
+        "targeting_automation": {"advantage_audience": 0},
+    }
+    if intereses:
+        spec["flexible_spec"] = [
+            {"interests": [{"id": i["id"], "name": i["name"]} for i in intereses]}
+        ]
+    return spec
+
+
+def targeting_for(publico: dict[str, Any] | None, country: str) -> dict[str, Any]:
+    """Público de la propuesta aplicada; si no tiene ubicaciones de Meta, el país completo."""
+    if publico and publico.get("meta_ubicaciones"):
+        return targeting_meta(
+            publico["meta_ubicaciones"],
+            publico.get("meta_intereses") or [],
+            int(publico.get("edad_min", 18)),
+            int(publico.get("edad_max", 65)),
+        )
+    return {
+        "geo_locations": {"countries": [country]},
+        "age_min": int((publico or {}).get("edad_min", 18)),
+        "age_max": int((publico or {}).get("edad_max", 65)),
+        "targeting_automation": {"advantage_audience": 0},
+    }
+
+
 def build_adset_params(
     plan: Plan,
     channel: Channel,
@@ -81,6 +129,7 @@ def build_adset_params(
     page_id: str,
     country: str,
     now: datetime,
+    publico: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     objective = campaign_objective(channel)
     start, end = schedule(plan, now)
@@ -93,13 +142,7 @@ def build_adset_params(
         "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
         "start_time": start.isoformat(),
         "end_time": end.isoformat(),
-        "targeting": {
-            "geo_locations": {"countries": [country]},
-            "age_min": 18,
-            "age_max": 65,
-            "targeting_automation": {"advantage_audience": 0},
-            **PLACEMENTS[channel.tipo_canal],
-        },
+        "targeting": {**targeting_for(publico, country), **PLACEMENTS[channel.tipo_canal]},
     }
     amount = to_minor_units(channel.presupuesto_asignado)
     if channel.budget_type == "DAILY":
