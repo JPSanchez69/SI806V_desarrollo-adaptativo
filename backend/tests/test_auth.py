@@ -46,3 +46,20 @@ def test_hs256_rechazado_sin_secreto(client, make_token):
     token = jwt.encode(claims, "secreto-cualquiera-de-32-bytes-min!!", algorithm="HS256")
     res = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 401
+
+
+def test_jwks_inalcanzable_devuelve_503_no_401(app, make_token, settings):
+    """Si no se puede descargar la JWKS, no es culpa del token: 503 reintentable."""
+    import jwt as pyjwt
+    from fastapi.testclient import TestClient
+
+    from app.core.security import TokenVerifier, get_token_verifier
+
+    class Caido(TokenVerifier):
+        def _signing_key(self, token, alg):
+            raise pyjwt.PyJWKClientConnectionError("sin red")
+
+    app.dependency_overrides[get_token_verifier] = lambda: Caido(settings)
+    with TestClient(app) as c:
+        res = c.get("/api/v1/me", headers={"Authorization": f"Bearer {make_token()}"})
+    assert res.status_code == 503

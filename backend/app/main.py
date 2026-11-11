@@ -1,8 +1,14 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
+from app.core.security import get_token_verifier
 from app.modules.health.router import router as health_router
 from app.modules.me.router import router as me_router
 from app.modules.meta.router import router as meta_router
@@ -10,10 +16,40 @@ from app.modules.organizations.router import router as organizations_router
 from app.modules.plans.router import router as plans_router
 from app.modules.worker.router import router as worker_router
 
+log = logging.getLogger("adaptads")
+
+
+def _lifespan(settings: Settings):
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Arranque en frío: precarga la JWKS en segundo plano para que el primer request
+        # autenticado no pague la descarga (no bloquea el arranque del contenedor).
+        task = None
+        if (
+            settings.app_role in ("api", "all")
+            and settings.supabase_url
+            and settings.app_env != "test"
+        ):
+
+            async def _warm() -> None:
+                try:
+                    n = await asyncio.to_thread(get_token_verifier().warm_up)
+                    log.info("JWKS precargada (%s claves)", n)
+                except Exception:  # noqa: BLE001 — se reintentará en el primer request
+                    log.warning("no se pudo precargar la JWKS", exc_info=True)
+
+            task = asyncio.create_task(_warm())
+        yield
+        if task and not task.done():
+            task.cancel()
+
+    return lifespan
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(
+        lifespan=_lifespan(settings),
         title=settings.app_name,
         version="0.2.0",
         description="API REST propia de AdaptAds: planes de marketing, optimización "

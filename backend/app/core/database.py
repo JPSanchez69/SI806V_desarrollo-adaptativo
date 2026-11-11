@@ -32,6 +32,9 @@ def get_engine() -> AsyncEngine:
         poolclass=NullPool,
         connect_args={
             "statement_cache_size": 0,
+            # Una conexión colgada termina en error (→ 503) y no en un request silencioso.
+            "timeout": 10,
+            "command_timeout": 30,
             "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__",
         },
     )

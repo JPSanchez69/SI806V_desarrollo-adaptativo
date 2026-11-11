@@ -44,10 +44,7 @@ class PlanDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(planProvider(planId));
     return plan.when(
-      loading: () => Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => Scaffold(appBar: AppBar(), body: const WakingIndicator()),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
         body: ErrorRetry(error: e, onRetry: () => ref.invalidate(planProvider(planId))),
