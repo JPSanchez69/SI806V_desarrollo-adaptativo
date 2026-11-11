@@ -22,22 +22,37 @@ class SelectedOrg extends Notifier<String?> {
 
 final selectedOrgProvider = NotifierProvider<SelectedOrg, String?>(SelectedOrg.new);
 
-final Provider<AdaptadsApi> apiProvider = Provider<AdaptadsApi>((ref) {
+/// Id de la organización activa para la cabecera X-Organization-Id.
+///
+/// Es un contenedor simple, SIN dependencias: el interceptor de la API no puede leer
+/// `currentOrgProvider`, porque este depende de `meProvider`, que a su vez usa la API.
+/// Ese ciclo hacía que Riverpod abortara `GET /me` antes de enviarlo (falso "sin conexión").
+class ActiveOrgHolder {
+  String? id;
+}
+
+final activeOrgHolderProvider = Provider<ActiveOrgHolder>((ref) => ActiveOrgHolder());
+
+final apiProvider = Provider<AdaptadsApi>((ref) {
   final auth = ref.watch(supabaseProvider).auth;
+  final holder = ref.watch(activeOrgHolderProvider);
   return AdaptadsApi(
     baseUrl: AppConfig.apiUrl,
     accessToken: () => auth.currentSession?.accessToken,
-    organizationId: () => ref.read(currentOrgProvider)?.id,
+    organizationId: () => holder.id,
   );
 });
 
-final FutureProvider<Me> meProvider = FutureProvider<Me>((ref) => ref.watch(apiProvider).me());
+final meProvider = FutureProvider<Me>((ref) => ref.watch(apiProvider).me());
 
-final Provider<Organization?> currentOrgProvider = Provider<Organization?>((ref) {
+final currentOrgProvider = Provider<Organization?>((ref) {
   final orgs = ref.watch(meProvider).value?.organizaciones ?? const [];
-  if (orgs.isEmpty) return null;
   final selected = ref.watch(selectedOrgProvider);
-  return orgs.firstWhere((o) => o.id == selected, orElse: () => orgs.first);
+  final org = orgs.isEmpty
+      ? null
+      : orgs.firstWhere((o) => o.id == selected, orElse: () => orgs.first);
+  ref.read(activeOrgHolderProvider).id = org?.id; // sincroniza la cabecera
+  return org;
 });
 
 final industriesProvider = FutureProvider<List<Industry>>(

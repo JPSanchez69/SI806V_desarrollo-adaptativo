@@ -9,12 +9,16 @@
 - 502 UPSTREAM_ERROR    → falla de un proveedor externo (Meta, LLM, R2).
 """
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+log = logging.getLogger("adaptads.errors")
 
 
 class AppError(Exception):
@@ -72,6 +76,11 @@ class BusinessRuleError(AppError):
         super().__init__(message, rule=rule)
 
 
+class ServiceUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "SERVICE_UNAVAILABLE"
+
+
 class UpstreamError(AppError):
     status_code = status.HTTP_502_BAD_GATEWAY
     code = "UPSTREAM_ERROR"
@@ -110,6 +119,18 @@ def register_error_handlers(app: FastAPI) -> None:
             {"error": "VALIDATION_ERROR", "details": _format_validation_errors(exc)},
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+    # Fallas de infraestructura (BD o red caída/lenta): 503 explícito, reintentable por el cliente.
+    async def _unavailable(_: Request, exc: Exception) -> JSONResponse:
+        log.warning("servicio no disponible: %s: %s", type(exc).__name__, exc)
+        return JSONResponse(
+            {"error": "SERVICE_UNAVAILABLE", "message": "Servicio temporalmente no disponible"},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "2"},
+        )
+
+    for exc_type in (OperationalError, InterfaceError, TimeoutError, ConnectionError):
+        app.add_exception_handler(exc_type, _unavailable)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:

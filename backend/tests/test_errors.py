@@ -78,3 +78,25 @@ def test_ruta_inexistente_404(client):
     res = client.get("/no-existe")
     assert res.status_code == 404
     assert res.json() == {"error": "NOT_FOUND"}
+
+
+def test_falla_de_infraestructura_devuelve_503(app):
+    from sqlalchemy.exc import OperationalError
+
+    router = APIRouter()
+
+    @router.get("/_t/db-caida")
+    async def db_caida() -> dict:
+        raise OperationalError("select 1", {}, ConnectionRefusedError("pooler"))
+
+    @router.get("/_t/timeout")
+    async def lento() -> dict:
+        raise TimeoutError()
+
+    app.include_router(router)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        for path in ("/_t/db-caida", "/_t/timeout"):
+            res = c.get(path)
+            assert res.status_code == 503
+            assert res.json()["error"] == "SERVICE_UNAVAILABLE"
+            assert res.headers["retry-after"] == "2"

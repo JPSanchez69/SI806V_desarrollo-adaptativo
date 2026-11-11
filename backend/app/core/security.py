@@ -13,7 +13,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import Settings, get_settings
-from app.core.errors import UnauthorizedError
+from app.core.errors import ServiceUnavailableError, UnauthorizedError
 
 _ASYMMETRIC_ALGS = ["ES256", "RS256", "EdDSA"]
 
@@ -29,7 +29,14 @@ class CurrentUser:
 class TokenVerifier:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self._jwks = jwt.PyJWKClient(settings.supabase_jwks_url, cache_keys=True, lifespan=3600)
+        # timeout explícito: en un arranque en frío no debe colgar el request.
+        self._jwks = jwt.PyJWKClient(
+            settings.supabase_jwks_url, cache_keys=True, lifespan=3600, timeout=5
+        )
+
+    def warm_up(self) -> int:
+        """Descarga y cachea las claves JWKS (se llama al arrancar el contenedor)."""
+        return len(self._jwks.get_signing_keys())
 
     def _signing_key(self, token: str, alg: str) -> Any:
         if alg == "HS256":
@@ -53,6 +60,9 @@ class TokenVerifier:
             )
         except UnauthorizedError:
             raise
+        except jwt.PyJWKClientConnectionError as exc:
+            # No es culpa del token: no se pudo descargar la JWKS (red/arranque en frío).
+            raise ServiceUnavailableError("No se pudo validar la sesión, reintenta") from exc
         except (jwt.PyJWTError, jwt.PyJWKClientError) as exc:
             raise UnauthorizedError("Token inválido") from exc
 

@@ -78,6 +78,7 @@ jobs:
             --service-account=${{ vars.GCP_RUNTIME_SA }}
             --no-allow-unauthenticated
             --min-instances=0
+            --cpu-boost
             --max-instances=2
             --memory=512Mi
             --cpu=1
@@ -107,6 +108,7 @@ jobs:
             --service-account=${{ vars.GCP_RUNTIME_SA }}
             --allow-unauthenticated
             --min-instances=0
+            --cpu-boost
             --max-instances=2
             --memory=512Mi
             --cpu=1

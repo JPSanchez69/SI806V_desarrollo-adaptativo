@@ -14,7 +14,7 @@ class PlansPage extends ConsumerWidget {
     final me = ref.watch(meProvider);
 
     return me.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(body: WakingIndicator()),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: const Text('AdaptAds'), actions: [_LogoutButton()]),
         body: ErrorRetry(error: e, onRetry: () => ref.invalidate(meProvider)),
@@ -78,7 +78,7 @@ class _PlansScaffold extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(plansProvider.future),
         child: plans.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const WakingIndicator(),
           error: (e, _) => ListView(
             children: [ErrorRetry(error: e, onRetry: () => ref.invalidate(plansProvider))],
           ),

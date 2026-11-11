@@ -1,6 +1,9 @@
 import 'package:adaptads/core/api.dart';
 import 'package:adaptads/core/models.dart';
 import 'package:adaptads/shared/ui.dart';
+
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -123,7 +126,12 @@ void main() {
     });
 
     test('sin respuesta → error de red', () {
-      final e = ApiException.fromDio(DioException(requestOptions: RequestOptions(path: '/x')));
+      final e = ApiException.fromDio(
+        DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.connectionError,
+        ),
+      );
       expect(e.code, 'NETWORK');
     });
   });
@@ -132,5 +140,51 @@ void main() {
     expect(money(1234.5, 'PEN'), 'S/ 1,234.50');
     expect(money(10, 'USD'), r'US$ 10.00');
     expect(fmtInt(151514), '151,514');
+  });
+
+  group('Reintentos ante arranque en frío', () {
+    DioException ex(DioExceptionType t, {int? status}) => DioException(
+      requestOptions: RequestOptions(path: '/x'),
+      type: t,
+      response: status == null
+          ? null
+          : Response(
+              requestOptions: RequestOptions(path: '/x'),
+              statusCode: status,
+            ),
+    );
+
+    test('reintenta timeouts, errores de conexión y 503', () {
+      expect(AdaptadsApi.isRetryable(ex(DioExceptionType.connectionTimeout)), isTrue);
+      expect(AdaptadsApi.isRetryable(ex(DioExceptionType.connectionError)), isTrue);
+      expect(AdaptadsApi.isRetryable(ex(DioExceptionType.badResponse, status: 503)), isTrue);
+    });
+
+    test('no reintenta errores de negocio ni de auth', () {
+      expect(AdaptadsApi.isRetryable(ex(DioExceptionType.badResponse, status: 422)), isFalse);
+      expect(AdaptadsApi.isRetryable(ex(DioExceptionType.badResponse, status: 401)), isFalse);
+    });
+
+    test('503 sin mensaje explica que el servidor despierta', () {
+      final e = ApiException.fromDio(ex(DioExceptionType.badResponse, status: 503));
+      expect(e.message, contains('despertando'));
+    });
+  });
+
+  test('un error interno no se muestra como "sin conexión"', () {
+    final e = ApiException.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/x'),
+        error: StateError('ciclo'),
+      ),
+    );
+    expect(e.code, 'CLIENT_ERROR');
+    final red = ApiException.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/x'),
+        error: const SocketException('Failed host lookup'),
+      ),
+    );
+    expect(red.code, 'NETWORK');
   });
 }

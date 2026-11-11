@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import 'models.dart';
@@ -8,8 +11,20 @@ class ApiException implements Exception {
 
   factory ApiException.fromDio(DioException e) {
     final res = e.response;
+    final isNetwork =
+        e.type != DioExceptionType.unknown ||
+        e.error is SocketException ||
+        e.error is HttpException;
+    if (res == null && !isNetwork) {
+      // Fallo dentro de la app antes de enviar el request: no culpar a la red.
+      return ApiException(0, 'CLIENT_ERROR', 'Error inesperado en la app: ${e.error ?? e.message}');
+    }
     if (res == null) {
-      return ApiException(0, 'NETWORK', 'Sin conexión con el servidor. Revisa tu internet.');
+      return ApiException(
+        0,
+        'NETWORK',
+        'No pudimos conectar con el servidor. Revisa tu internet e inténtalo de nuevo.',
+      );
     }
     final data = res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : const {};
     final details = (data['details'] as List?)?.map((d) => '${d['field']}: ${d['msg']}').join('\n');
@@ -29,6 +44,7 @@ class ApiException implements Exception {
     404 => 'No encontrado',
     409 => 'La operación no es válida en el estado actual',
     422 => 'Regla de negocio no cumplida',
+    503 => 'El servidor está despertando; inténtalo en unos segundos',
     _ => 'Error del servidor ($s)',
   };
 
@@ -66,8 +82,47 @@ class AdaptadsApi {
           if (org != null) options.headers['X-Organization-Id'] = org;
           handler.next(options);
         },
+        onError: (error, handler) async {
+          // Cloud Run escala a cero: el primer request puede caer mientras el contenedor
+          // arranca. Se reintentan solo lecturas (GET), con backoff, ante red/timeout/503.
+          final opts = error.requestOptions;
+          final attempt = (opts.extra['retry'] as int?) ?? 0;
+          if (opts.method == 'GET' && attempt < retryDelays.length && isRetryable(error)) {
+            await Future<void>.delayed(retryDelays[attempt]);
+            opts.extra['retry'] = attempt + 1;
+            try {
+              return handler.resolve(await _dio.fetch<dynamic>(opts));
+            } on DioException catch (e) {
+              return handler.next(e);
+            }
+          }
+          handler.next(error);
+        },
       ),
     );
+  }
+
+  static const retryDelays = [Duration(seconds: 1), Duration(seconds: 3)];
+
+  static bool isRetryable(DioException e) =>
+      e.type == DioExceptionType.connectionTimeout ||
+      e.type == DioExceptionType.connectionError ||
+      e.type == DioExceptionType.receiveTimeout ||
+      e.response?.statusCode == 503;
+
+  /// Despierta el contenedor de Cloud Run sin bloquear (se llama al abrir la app).
+  static Future<void> warmUp(String baseUrl) async {
+    try {
+      await Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      ).get<dynamic>('/health');
+    } catch (_) {
+      // Silencioso: si falla, los reintentos de los requests reales se encargan.
+    }
   }
 
   final Dio _dio;

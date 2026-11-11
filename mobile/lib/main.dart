@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/api.dart';
 import 'core/config.dart';
 import 'core/providers.dart';
 import 'core/router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Despierta la API mientras el usuario ve el login (Cloud Run escala a cero).
+  unawaited(AdaptadsApi.warmUp(AppConfig.apiUrl));
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,

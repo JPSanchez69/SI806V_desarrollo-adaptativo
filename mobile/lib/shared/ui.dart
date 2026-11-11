@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -85,6 +87,55 @@ class ErrorRetry extends StatelessWidget {
           FilledButton.tonal(onPressed: onRetry, child: const Text('Reintentar')),
         ],
       ),
+    ),
+  );
+}
+
+/// Indicador de carga que, si la espera pasa de 3 s, explica que el servidor está despertando
+/// (Cloud Run escala a cero cuando nadie lo usa).
+class WakingIndicator extends StatefulWidget {
+  const WakingIndicator({super.key});
+
+  @override
+  State<WakingIndicator> createState() => _WakingIndicatorState();
+}
+
+class _WakingIndicatorState extends State<WakingIndicator> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(),
+        AnimatedOpacity(
+          opacity: _slow ? 1 : 0,
+          duration: const Duration(milliseconds: 400),
+          child: const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Despertando el servidor…\nla primera carga puede tardar unos segundos.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }
