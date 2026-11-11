@@ -232,3 +232,84 @@ async def test_lanzamiento_outbox_y_worker_contra_supabase(
         assert again.json()["status"] == "skip"  # idempotente
 
         assert (await c.post("/internal/cron/keepalive")).json() == {"status": "ok"}
+
+
+async def test_propuesta_ia_aplicar_y_uso_contra_supabase(db_session, settings, ec_key, make_token):
+    """Propuesta (LLM simulado) → tablas reales → aplicar (trigger Σ) → /uso (SQL)."""
+    from app.core.config import get_settings as real_settings
+    from app.core.security import get_token_verifier
+    from app.modules.ai.router import get_ai_repository, get_llm
+    from tests.conftest import StaticKeyVerifier
+    from tests.fakes import FakeLlm
+    from tests.test_ai import _guion_ok
+
+    user_id = str(uuid.uuid4())
+    await db_session.execute(
+        text(
+            "insert into auth.users (id, aud, role, email) "
+            "values (:id, 'authenticated', 'authenticated', :e)"
+        ),
+        {"id": user_id, "e": f"it-{user_id[:8]}@adaptads.test"},
+    )
+    settings.database_url = real_settings().database_url
+    app = create_app(settings)
+    llm = FakeLlm(_guion_ok())
+
+    async def _session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = _session
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_token_verifier] = lambda: StaticKeyVerifier(
+        settings, ec_key.public_key()
+    )
+    app.dependency_overrides[get_llm] = lambda: llm
+    for dep in (get_org_repository, get_plan_repository, get_ai_repository):
+        app.dependency_overrides.pop(dep, None)
+
+    h = {"Authorization": f"Bearer {make_token(sub=user_id)}"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        await c.post(
+            "/api/v1/organizaciones",
+            json={"nombre": "IT IA", "industria": "restaurante"},
+            headers=h,
+        )
+        pid = (
+            await c.post(
+                "/api/v1/planes",
+                json={
+                    "nombre": "IT IA",
+                    "objetivo": "LEADS",
+                    "presupuesto_total": 600,
+                    "fecha_inicio": "2026-12-01",
+                    "fecha_fin": "2026-12-24",
+                },
+                headers=h,
+            )
+        ).json()["id"]
+        # Canal previo grande: aplicar debe bajarlo antes de subir los demás (trigger Σ).
+        await c.post(
+            f"/api/v1/planes/{pid}/canales",
+            json={"tipo_canal": "FACEBOOK", "presupuesto_asignado": 550},
+            headers=h,
+        )
+        prop = await c.post(f"/api/v1/planes/{pid}/propuesta", headers=h)
+        assert prop.status_code == 200, prop.text
+        assert prop.json()["origen"] == "IA"
+
+        again = await c.post(f"/api/v1/planes/{pid}/propuesta", headers=h)
+        assert again.json()["id"] == prop.json()["id"]  # caché real por input_hash
+
+        ap = await c.post(f"/api/v1/planes/{pid}/propuesta/{prop.json()['id']}/aplicar", headers=h)
+        assert ap.status_code == 200, ap.text
+        canales = {x["tipo_canal"]: x["presupuesto_asignado"] for x in ap.json()["canales"]}
+        assert canales == {"INSTAGRAM": 300.0, "WHATSAPP": 180.0, "FACEBOOK": 120.0}
+
+        uso = await c.get("/api/v1/uso", headers=h)
+        assert uso.status_code == 200, uso.text
+        t = uso.json()["totales"]
+        assert t["solicitudes"] == 2 and t["desde_cache"] == 1
+        assert t["tokens_entrada"] == 1800 and t["tokens_salida"] == 345
+        assert t["latencia_p95"] is not None
+        assert uso.json()["por_dia"][0]["solicitudes"] == 2
+        assert {m["status"] for m in uso.json()["por_modelo"]} == {"OK", "CACHE"}

@@ -10,6 +10,7 @@ import '../features/organizations/onboarding_page.dart';
 import '../features/plans/plan_detail_page.dart';
 import '../features/plans/plan_form_page.dart';
 import '../features/plans/plans_page.dart';
+import '../features/usage/usage_page.dart';
 import 'providers.dart';
 
 /// Notifica a go_router cuando cambia la sesión (login / logout).
@@ -45,6 +46,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
+      GoRoute(path: '/uso', builder: (_, _) => const UsagePage()),
       GoRoute(
         path: '/',
         builder: (_, _) => const PlansPage(),

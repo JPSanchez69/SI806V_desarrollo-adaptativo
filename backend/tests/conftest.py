@@ -10,12 +10,15 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, get_settings
 from app.core.security import TokenVerifier, get_token_verifier
 from app.main import create_app
+from app.modules.ai.router import get_ai_repository, get_llm
 from app.modules.meta.router import get_event_dispatcher, get_event_repository
 from app.modules.organizations.deps import get_org_repository
 from app.modules.plans.router import get_plan_repository
 from tests.fakes import (
+    FakeAiRepository,
     FakeDispatcher,
     FakeEventRepository,
+    FakeLlm,
     FakeOrganizationRepository,
     FakePlanRepository,
 )
@@ -94,7 +97,17 @@ def dispatcher() -> FakeDispatcher:
 
 
 @pytest.fixture
-def app(settings, ec_key, org_repo, plan_repo, event_repo, dispatcher):
+def ai_repo() -> FakeAiRepository:
+    return FakeAiRepository()
+
+
+@pytest.fixture
+def llm() -> FakeLlm:
+    return FakeLlm()
+
+
+@pytest.fixture
+def app(settings, ec_key, org_repo, plan_repo, event_repo, dispatcher, ai_repo, llm):
     application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
     application.dependency_overrides[get_settings] = lambda: settings
@@ -103,6 +116,8 @@ def app(settings, ec_key, org_repo, plan_repo, event_repo, dispatcher):
     application.dependency_overrides[get_plan_repository] = lambda: plan_repo
     application.dependency_overrides[get_event_repository] = lambda: event_repo
     application.dependency_overrides[get_event_dispatcher] = lambda: dispatcher
+    application.dependency_overrides[get_ai_repository] = lambda: ai_repo
+    application.dependency_overrides[get_llm] = lambda: llm
     return application
 
 

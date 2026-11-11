@@ -208,3 +208,78 @@ class FakeMetaAds:
                 raise err
         self.adsets.append(params)
         return f"adset_{len(self.adsets)}"
+
+
+# ---------------------------------------------------------------------------
+# IA
+# ---------------------------------------------------------------------------
+
+from app.modules.ai.repository import AiProposal, AiUsage  # noqa: E402
+
+
+class FakeLlm:
+    """LLM guionado: devuelve en orden los LlmResult (o lanza las excepciones) de `script`."""
+
+    model = "fake-gemini"
+
+    def __init__(self, script=None) -> None:
+        self.script = list(script or [])
+        self.requests: list[dict] = []
+
+    async def generate(
+        self, *, system, contents, tools=None, response_schema=None, max_output_tokens=1024
+    ):
+        self.requests.append({"tools": bool(tools), "schema": bool(response_schema)})
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+class FakeAiRepository:
+    def __init__(self) -> None:
+        self.usage: list[AiUsage] = []
+        self.proposals: dict[UUID, AiProposal] = {}
+
+    async def add_usage(self, row):
+        self.usage.append(copy.deepcopy(row))
+
+    async def add_proposal(self, p):
+        self.proposals[p.id] = copy.deepcopy(p)
+
+    async def get_proposal(self, org_id, plan_id, pid):
+        p = self.proposals.get(pid)
+        ok = p and p.organization_id == org_id and p.plan_id == plan_id
+        return copy.deepcopy(p) if ok else None
+
+    async def latest_proposal(self, org_id, plan_id):
+        ps = [p for p in self.proposals.values() if p.plan_id == plan_id]
+        return copy.deepcopy(ps[-1]) if ps else None
+
+    async def find_cached(self, org_id, input_hash, ttl):
+        for p in reversed(list(self.proposals.values())):
+            if p.organization_id == org_id and p.input_hash == input_hash and p.source == "IA":
+                return copy.deepcopy(p)
+        return None
+
+    async def mark_applied(self, pid):
+        from app.shared.types import utcnow
+
+        self.proposals[pid].applied_at = utcnow()
+
+    async def usage_summary(self, org_id, desde, hasta):
+        rows = [u for u in self.usage if u.organization_id == org_id]
+        return {
+            "totales": {
+                "solicitudes": len(rows),
+                "tokens_entrada": sum(u.input_tokens for u in rows),
+                "tokens_salida": sum(u.output_tokens for u in rows),
+                "costo_usd": sum(u.cost_usd for u in rows),
+                "respaldos": sum(u.status == "FALLBACK" for u in rows),
+            },
+            "por_dia": [],
+            "por_modelo": [],
+        }
+
+    async def commit(self):
+        pass

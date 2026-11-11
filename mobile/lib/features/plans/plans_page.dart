@@ -68,7 +68,14 @@ class _PlansScaffold extends ConsumerWidget {
                 ),
               )
             : Text(org?.nombre ?? 'AdaptAds'),
-        actions: [_LogoutButton()],
+        actions: [
+          IconButton(
+            tooltip: 'Uso y consumo',
+            icon: const Icon(Icons.insights_outlined),
+            onPressed: () => context.push('/uso'),
+          ),
+          _LogoutButton(),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/planes/nuevo'),

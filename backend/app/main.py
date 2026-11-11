@@ -9,12 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.security import get_token_verifier
+from app.modules.ai.router import router as ai_router
 from app.modules.health.router import router as health_router
 from app.modules.me.router import router as me_router
 from app.modules.meta.router import router as meta_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.plans.router import router as plans_router
 from app.modules.worker.router import router as worker_router
+from app.shared.ratelimit import RateLimitMiddleware, SlidingWindowLimiter
 
 log = logging.getLogger("adaptads")
 
@@ -51,7 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         lifespan=_lifespan(settings),
         title=settings.app_name,
-        version="0.2.0",
+        version="0.3.0",
         description="API REST propia de AdaptAds: planes de marketing, optimización "
         "adaptativa de presupuesto, landings y campañas en Meta.",
     )
@@ -64,6 +66,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_headers=["*"],
         )
 
+    if settings.app_role == "api":
+        # Protege la API pública de ráfagas (por usuario o IP). /health y /docs quedan libres.
+        app.add_middleware(
+            RateLimitMiddleware,
+            limiter=SlidingWindowLimiter(settings.api_rate_per_minute, 60),
+            exempt=("/health", "/docs", "/openapi.json"),
+        )
+
     register_error_handlers(app)
 
     app.include_router(health_router)
@@ -72,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(organizations_router, prefix=settings.api_prefix)
         app.include_router(plans_router, prefix=settings.api_prefix)
         app.include_router(meta_router, prefix=settings.api_prefix)
+        app.include_router(ai_router, prefix=settings.api_prefix)
     if settings.app_role in ("worker", "all"):
         app.include_router(worker_router)
     return app
