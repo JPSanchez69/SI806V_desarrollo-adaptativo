@@ -17,8 +17,10 @@ class PlanCreative:
     organization_id: UUID
     image_hash: str | None = None
     image_url: str | None = None
-    destino_tipo: str = "WHATSAPP"  # WHATSAPP | WEB
+    destino_tipo: str = "WHATSAPP"  # WHATSAPP | WEB | LANDING
     destino_url: str | None = None
+    landing_id: UUID | None = None
+    image_public_url: str | None = None  # copia en R2 (para la landing)
     created_by: UUID | None = None
     id: UUID = field(default_factory=uuid4)
     updated_at: datetime | None = None
@@ -34,6 +36,8 @@ class PlanCreativeModel(Base):
     image_url: Mapped[str | None] = mapped_column(Text)
     destino_tipo: Mapped[str] = mapped_column(Text)
     destino_url: Mapped[str | None] = mapped_column(Text)
+    landing_id: Mapped[UUID | None] = mapped_column()
+    image_public_url: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[UUID | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -66,6 +70,8 @@ class SqlCreativeRepository:
             image_url=m.image_url,
             destino_tipo=m.destino_tipo,
             destino_url=m.destino_url,
+            landing_id=m.landing_id,
+            image_public_url=m.image_public_url,
             created_by=m.created_by,
             updated_at=m.updated_at,
         )
@@ -83,6 +89,8 @@ class SqlCreativeRepository:
                     image_url=c.image_url,
                     destino_tipo=c.destino_tipo,
                     destino_url=c.destino_url,
+                    landing_id=c.landing_id,
+                    image_public_url=c.image_public_url,
                     created_by=c.created_by,
                     created_at=now,
                     updated_at=now,
@@ -91,6 +99,7 @@ class SqlCreativeRepository:
         else:
             m.image_hash, m.image_url = c.image_hash, c.image_url
             m.destino_tipo, m.destino_url, m.updated_at = c.destino_tipo, c.destino_url, now
+            m.landing_id, m.image_public_url = c.landing_id, c.image_public_url
         c.updated_at = now
         await self._s.flush()
 

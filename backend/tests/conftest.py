@@ -14,6 +14,8 @@ from app.modules.adaptive.router import get_adaptive_repository
 from app.modules.agent.deps import get_agent_repository
 from app.modules.ai.router import get_ai_repository, get_llm
 from app.modules.creatives.router import get_creative_repository, get_meta_images
+from app.modules.landings.router import get_landing_repository, get_turnstile
+from app.modules.landings.storage import get_landing_publisher
 from app.modules.meta.router import (
     get_event_dispatcher,
     get_event_repository,
@@ -28,11 +30,14 @@ from tests.fakes import (
     FakeCreativeRepository,
     FakeDispatcher,
     FakeEventRepository,
+    FakeLandingRepository,
     FakeLlm,
     FakeMetaCampaignRepository,
     FakeMetaImages,
     FakeOrganizationRepository,
     FakePlanRepository,
+    FakePublisher,
+    FakeTurnstile,
 )
 
 TEST_SUPABASE_URL = "https://test-project.supabase.co"
@@ -66,6 +71,13 @@ def settings() -> Settings:
         meta_access_token="test-token",  # noqa: S106
         meta_ad_account_id="act_123",
         meta_page_id="999",
+        cf_account_id="cf123",
+        r2_access_key_id="ak",
+        r2_secret_access_key="sk",  # noqa: S106
+        landing_base_url="https://adaptads-landings.adaptads.workers.dev",
+        public_api_url="https://api.test",
+        turnstile_site_key="0xSITE",
+        turnstile_secret_key="ts",  # noqa: S106
     )
 
 
@@ -96,6 +108,21 @@ def org_repo() -> FakeOrganizationRepository:
 @pytest.fixture
 def plan_repo() -> FakePlanRepository:
     return FakePlanRepository()
+
+
+@pytest.fixture
+def landing_repo() -> FakeLandingRepository:
+    return FakeLandingRepository()
+
+
+@pytest.fixture
+def publisher() -> FakePublisher:
+    return FakePublisher()
+
+
+@pytest.fixture
+def turnstile() -> FakeTurnstile:
+    return FakeTurnstile()
 
 
 @pytest.fixture
@@ -158,6 +185,9 @@ def app(
     meta_images,
     meta_repo,
     adaptive_repo,
+    landing_repo,
+    publisher,
+    turnstile,
 ):
     application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
@@ -174,6 +204,9 @@ def app(
     application.dependency_overrides[get_meta_images] = lambda: meta_images
     application.dependency_overrides[get_meta_campaign_repository] = lambda: meta_repo
     application.dependency_overrides[get_adaptive_repository] = lambda: adaptive_repo
+    application.dependency_overrides[get_landing_repository] = lambda: landing_repo
+    application.dependency_overrides[get_landing_publisher] = lambda: publisher
+    application.dependency_overrides[get_turnstile] = lambda: turnstile
     return application
 
 

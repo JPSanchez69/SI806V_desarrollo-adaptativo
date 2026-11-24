@@ -11,6 +11,7 @@ from app.modules.ai.repository import AiRepository
 from app.modules.ai.router import get_ai_repository
 from app.modules.creatives.repository import CreativeRepository, SqlCreativeRepository
 from app.modules.creatives.service import MAX_BYTES, CreativeService
+from app.modules.landings.storage import LandingPublisherPort, get_landing_publisher
 from app.modules.meta.graph import MetaGraphClient, MetaImagePort
 from app.modules.organizations.deps import OrgContext, get_org_context, get_writable_org_context
 from app.modules.plans.repository import PlanRepository
@@ -35,12 +36,13 @@ def get_creative_service(
     ai: AiRepository = Depends(get_ai_repository),
     images: MetaImagePort | None = Depends(get_meta_images),
     settings: Settings = Depends(get_settings),
+    publisher: LandingPublisherPort | None = Depends(get_landing_publisher),
 ) -> CreativeService:
-    return CreativeService(plans, creatives, ai, images, settings)
+    return CreativeService(plans, creatives, ai, images, settings, publisher)
 
 
 class DestinoIn(BaseModel):
-    tipo: Literal["WHATSAPP", "WEB"]
+    tipo: Literal["WHATSAPP", "WEB"]  # la landing se elige con POST /planes/{id}/landing
     url: str | None = None
 
 

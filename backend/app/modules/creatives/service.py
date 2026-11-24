@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.core.errors import BusinessRuleError, NotFoundError, ValidationAppError
 from app.modules.ai.repository import AiRepository
 from app.modules.creatives.repository import CreativeRepository, PlanCreative
+from app.modules.landings.storage import LandingPublisherPort, StorageError
 from app.modules.meta.graph import MetaImagePort
 from app.modules.organizations.deps import OrgContext
 from app.modules.plans.repository import PlanRepository
@@ -63,12 +64,14 @@ class CreativeService:
         ai: AiRepository,
         images: MetaImagePort | None,
         settings: Settings,
+        publisher: "LandingPublisherPort | None" = None,
     ) -> None:
         self._plans = plans
         self._creatives = creatives
         self._ai = ai
         self._images = images
         self._s = settings
+        self._pub = publisher  # copia pública de la foto en R2 (para las landings)
 
     async def _get(self, ctx: OrgContext, plan_id: UUID) -> PlanCreative:
         if await self._plans.get(ctx.org_id, plan_id) is None:
@@ -79,7 +82,7 @@ class CreativeService:
         )
 
     def destino(self, ctx: OrgContext, c: PlanCreative) -> str | None:
-        if c.destino_tipo == "WEB":
+        if c.destino_tipo in ("WEB", "LANDING"):
             return c.destino_url
         return whatsapp_link(ctx.organization.whatsapp_number)
 
@@ -98,6 +101,15 @@ class CreativeService:
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", filename or "foto")[:60]
         img = await self._images.upload_image(self._s.meta_ad_account_id, safe, data)
         c.image_hash, c.image_url = img["hash"], img["url"]
+        if self._pub is not None and self._s.landing_base_url:
+            ext = TIPOS_IMAGEN[content_type]
+            try:
+                await self._pub.put(f"img/{img['hash']}.{ext}", data, content_type)
+                c.image_public_url = (
+                    f"{self._s.landing_base_url.rstrip('/')}/img/{img['hash']}.{ext}"
+                )
+            except StorageError:
+                c.image_public_url = None  # la landing usará la URL de Meta
         await self._creatives.save(c)
         await self._creatives.commit()
         return c

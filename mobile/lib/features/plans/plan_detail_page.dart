@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../shared/ui.dart';
 import '../ai/ai_card.dart';
 import '../creatives/ads_card.dart';
+import '../results/leads_card.dart';
 import '../results/results_card.dart';
 
 const _canalIcon = {
@@ -81,6 +82,7 @@ class PlanDetailPage extends ConsumerWidget {
           onRefresh: () {
             ref.invalidate(resultsProvider(planId));
             ref.invalidate(decisionsProvider(planId));
+            ref.invalidate(leadsProvider(planId));
             return ref.refresh(planProvider(planId).future);
           },
           child: ListView(
@@ -100,6 +102,7 @@ class PlanDetailPage extends ConsumerWidget {
                 DecisionsCard(plan: p),
                 const SizedBox(height: 12),
               ],
+              if (!p.esDemo) ...[LeadsCard(plan: p), const SizedBox(height: 12)],
               if (!p.esDemo) ...[
                 AiProposalCard(plan: p, onApplied: () => _refresh(ref)),
                 const SizedBox(height: 12),

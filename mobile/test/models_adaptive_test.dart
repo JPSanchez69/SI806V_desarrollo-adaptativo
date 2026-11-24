@@ -99,4 +99,28 @@ void main() {
     expect(find.text('Simulación'), findsOneWidget);
     expect(find.textContaining('unos 80 resultados'), findsOneWidget);
   });
+
+  test('landing y contactos desde la API', () {
+    final l = LandingInfo.fromJson({
+      'id': 'x',
+      'slug': 'polleria-leads-ab12',
+      'url': 'https://adaptads-landings.adaptads.workers.dev/polleria-leads-ab12',
+      'objetivo': 'LEADS',
+      'version': 2,
+      'estado': 'PUBLISHED',
+      'formulario': true,
+      'actualizada': '2026-11-24T04:00:00Z',
+    });
+    expect(l.formulario, isTrue);
+    expect(l.url, endsWith('/polleria-leads-ab12'));
+    final lead = LeadInfo.fromJson({
+      'id': 'y',
+      'nombre': 'Ana',
+      'telefono': '987654321',
+      'mensaje': null,
+      'anuncio': 'INSTAGRAM-v1',
+      'creado': '2026-11-24T04:00:00Z',
+    });
+    expect(lead.anuncio, 'INSTAGRAM-v1');
+  });
 }
