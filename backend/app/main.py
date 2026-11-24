@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.security import get_token_verifier
+from app.modules.adaptive.router import router as adaptive_router
 from app.modules.agent.router import router as agent_router
 from app.modules.ai.router import router as ai_router
 from app.modules.creatives.router import router as creatives_router
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.app_role in ("api", "all"):
         app.include_router(me_router, prefix=settings.api_prefix)
         app.include_router(organizations_router, prefix=settings.api_prefix)
+        app.include_router(adaptive_router, prefix=settings.api_prefix)  # antes: /planes/demo
         app.include_router(plans_router, prefix=settings.api_prefix)
         app.include_router(meta_router, prefix=settings.api_prefix)
         app.include_router(ai_router, prefix=settings.api_prefix)

@@ -10,8 +10,6 @@ import uuid
 import httpx
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 from app.core.database import get_session
@@ -23,27 +21,6 @@ pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_TESTS") != "1" or not get_settings().database_url,
     reason="RUN_DB_TESTS=1 y DATABASE_URL requeridos",
 )
-
-
-@pytest.fixture
-async def db_session():
-    engine = create_async_engine(
-        get_settings().database_url,
-        poolclass=NullPool,
-        connect_args={
-            "statement_cache_size": 0,
-            "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
-        },
-    )
-    async with engine.connect() as conn:
-        outer = await conn.begin()
-        session = AsyncSession(bind=conn, join_transaction_mode="create_savepoint")
-        try:
-            yield session
-        finally:
-            await session.close()
-            await outer.rollback()
-    await engine.dispose()
 
 
 async def test_flujo_completo_contra_supabase(db_session, settings, ec_key, make_token):
@@ -179,6 +156,10 @@ async def test_lanzamiento_outbox_y_worker_contra_supabase(
     )
     app.dependency_overrides[get_event_dispatcher] = lambda: dispatcher
     app.dependency_overrides[get_meta_ads] = lambda: ads
+    from app.modules.creatives.router import get_meta_images
+    from tests.fakes import FakeMetaImages
+
+    app.dependency_overrides[get_meta_images] = lambda: FakeMetaImages()
     for dep in (get_org_repository, get_plan_repository, get_event_repository):
         app.dependency_overrides.pop(dep, None)
 
@@ -210,6 +191,20 @@ async def test_lanzamiento_outbox_y_worker_contra_supabase(
             await c.post(f"/api/v1/planes/{pid}/optimizar-presupuesto", headers=h)
         ).status_code == 200
 
+        # Foto + destino: requisitos para lanzar (desde el PR de anuncios).
+        img = await c.post(
+            f"/api/v1/planes/{pid}/creativos/imagen",
+            files={"imagen": ("pollo.jpg", bytes([0xFF, 0xD8]) + b"jpegdata", "image/jpeg")},
+            headers=h,
+        )
+        assert img.status_code == 200, img.text
+        dest = await c.put(
+            f"/api/v1/planes/{pid}/creativos/destino",
+            json={"tipo": "WEB", "url": "https://it.adaptads.test"},
+            headers=h,
+        )
+        assert dest.status_code == 200, dest.text
+
         lan = await c.post(f"/api/v1/planes/{pid}/lanzar", headers=h)
         assert lan.status_code == 202, lan.text
         ev_id = lan.json()["evento_id"]
@@ -221,6 +216,7 @@ async def test_lanzamiento_outbox_y_worker_contra_supabase(
         w = await c.post("/internal/events", json={"event_id": ev_id})
         assert w.status_code == 200 and w.json()["status"] == "done", w.text
         assert len(ads.campaigns) == 2 and len(ads.adsets) == 2
+        assert len(ads.ads) >= 2  # un anuncio nuevo por variante de texto
 
         st = (await c.get(f"/api/v1/planes/{pid}/meta", headers=h)).json()
         assert st["plan_estado"] == "LANZADO"

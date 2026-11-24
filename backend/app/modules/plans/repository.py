@@ -79,6 +79,7 @@ def _plan(m: PlanModel, channels: list[Channel]) -> Plan:
         updated_at=m.updated_at,
         deleted_at=m.deleted_at,
         channels=channels,
+        es_demo=bool(m.es_demo),
     )
 
 
@@ -136,6 +137,7 @@ class SqlPlanRepository:
                 organization_id=plan.organization_id,
                 created_by=plan.created_by,
                 created_at=plan.created_at,
+                es_demo=plan.es_demo,
                 **{f: getattr(plan, f) for f in _PLAN_FIELDS},
             )
         )

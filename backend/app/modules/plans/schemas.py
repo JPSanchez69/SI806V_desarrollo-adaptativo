@@ -139,6 +139,7 @@ class PlanSummaryOut(BaseModel):
     fecha_fin: date
     estado: str
     total_canales: int
+    es_demo: bool = False  # "Simulación": solo para explicar el ciclo adaptativo
     created_at: datetime
     updated_at: datetime
 
@@ -156,6 +157,7 @@ class PlanSummaryOut(BaseModel):
             fecha_fin=p.fecha_fin,
             estado=p.estado,
             total_canales=len(p.channels),
+            es_demo=p.es_demo,
             created_at=p.created_at,
             updated_at=p.updated_at,
         )

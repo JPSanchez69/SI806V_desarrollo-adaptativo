@@ -42,6 +42,7 @@ class Plan:
     updated_at: datetime
     deleted_at: datetime | None = None
     channels: list[Channel] = field(default_factory=list)
+    es_demo: bool = False  # campaña de demostración: simulada, nunca se publica en Meta
 
     @property
     def presupuesto_asignado(self) -> Decimal:

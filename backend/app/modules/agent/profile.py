@@ -52,6 +52,8 @@ class BusinessProfile(BaseModel):
     ubicacion: Ubicacion = Field(default_factory=Ubicacion)
     clientes: Clientes = Field(default_factory=Clientes)
     presencia: Presencia = Field(default_factory=Presencia)
+    # Memoria de resultados: lo aprendido al cerrar cada campaña real (lo escribe el sistema).
+    historial_resultados: list[dict[str, Any]] = Field(default_factory=list)
 
     def get(self, path: str) -> Any:
         obj: Any = self
@@ -77,6 +79,8 @@ class BusinessProfile(BaseModel):
                     if v not in (None, "", []) and hasattr(getattr(self, key), sub):
                         self.set(f"{key}.{sub}", v)
                         changed.append(f"{key}.{sub}")
+            elif key == "historial_resultados":
+                continue  # solo lo escribe el ciclo adaptativo, nunca la extracción del LLM
             elif value not in (None, "", []) and key in type(self).model_fields:
                 setattr(self, key, value)
                 changed.append(key)
@@ -113,6 +117,21 @@ class BusinessProfile(BaseModel):
             else None,
             f"Diferenciadores: {self.diferenciadores}" if self.diferenciadores else None,
             f"Objetivo declarado: {self.objetivo_texto}" if self.objetivo_texto else None,
+            *(
+                f"Resultado de la campaña «{h.get('plan')}»: mejor canal {h.get('mejor_canal')}"
+                + (
+                    f"; mejor anuncio {h['mejor_anuncio']['tipo_canal']} "
+                    f"({h['mejor_anuncio']['resultados_por_sol']} resultados por sol)"
+                    + (
+                        f": «{h['mejor_anuncio']['texto']}»"
+                        if h["mejor_anuncio"].get("texto")
+                        else ""
+                    )
+                    if h.get("mejor_anuncio")
+                    else ""
+                )
+                for h in self.historial_resultados[:3]
+            ),
         ]
         return "\n".join(x for x in partes if x)
 

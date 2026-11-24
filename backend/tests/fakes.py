@@ -234,6 +234,17 @@ class FakeMetaAds:
             raise err
         self.status_calls.append((object_id, status))
 
+    # ---- ciclo adaptativo ----
+    async def insights(self, ad_id, since, until):
+        if not hasattr(self, "insights_by_ad"):
+            self.insights_by_ad = {}
+        return list(self.insights_by_ad.get(ad_id, []))
+
+    async def update_adset_budget(self, adset_id, *, daily_minor=None, lifetime_minor=None):
+        if not hasattr(self, "budgets"):
+            self.budgets = {}
+        self.budgets[adset_id] = {"daily": daily_minor, "lifetime": lifetime_minor}
+
     async def set_spend_cap(self, campaign_id, cap_minor):
         if not hasattr(self, "caps"):
             self.caps = {}
@@ -398,3 +409,41 @@ class FakeMetaImages:
     async def upload_image(self, ad_account, filename, data):
         self.uploads.append((filename, len(data)))
         return {"hash": f"hash{len(self.uploads)}", "url": f"https://cdn.test/{filename}"}
+
+
+# ---------------------------------------------------------------------------
+# Ciclo adaptativo
+# ---------------------------------------------------------------------------
+
+
+class FakeAdaptiveRepository:
+    def __init__(self) -> None:
+        self.insights: dict[tuple, object] = {}  # (plan, canal, variante, fecha, fuente) → fila
+        self.decisions: list = []
+        self.to_sync: list[tuple] = []
+
+    async def upsert_insights(self, org_id, plan_id, rows, fuente, ad_ids=None):
+        for r in rows:
+            self.insights[(plan_id, r.tipo_canal, r.variante, r.fecha, fuente)] = r
+
+    async def list_insights(self, plan_id, fuente):
+        rows = [r for k, r in self.insights.items() if k[0] == plan_id and k[4] == fuente]
+        return sorted(rows, key=lambda r: r.fecha)
+
+    async def add_decisions(self, items):
+        self.decisions.extend(items)
+
+    async def list_decisions(self, plan_id, limit=100):
+        out = [d for d in self.decisions if d.plan_id == plan_id]
+        out.sort(key=lambda d: (d.dia, d.created_at), reverse=True)
+        return out[:limit]
+
+    async def clear_plan(self, plan_id):
+        self.insights = {k: v for k, v in self.insights.items() if k[0] != plan_id}
+        self.decisions = [d for d in self.decisions if d.plan_id != plan_id]
+
+    async def plans_to_sync(self):
+        return list(self.to_sync)
+
+    async def commit(self):
+        pass

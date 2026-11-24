@@ -2,6 +2,7 @@
 
 import base64
 import json
+from datetime import date
 from typing import Any, Protocol
 
 import httpx
@@ -44,6 +45,16 @@ class MetaStatusPort(Protocol):
 
     async def update_status(self, object_id: str, status: str) -> None: ...
     async def set_spend_cap(self, campaign_id: str, cap_minor: int) -> None: ...
+
+
+class MetaInsightsPort(Protocol):
+    """Lectura de métricas y ajustes que aplica el ciclo adaptativo."""
+
+    async def insights(self, ad_id: str, since: date, until: date) -> list[dict[str, Any]]: ...
+    async def update_status(self, object_id: str, status: str) -> None: ...
+    async def update_adset_budget(
+        self, adset_id: str, *, daily_minor: int | None = None, lifetime_minor: int | None = None
+    ) -> None: ...
 
 
 class MetaImagePort(Protocol):
@@ -202,6 +213,32 @@ class MetaGraphClient:
     async def set_spend_cap(self, campaign_id: str, cap_minor: int) -> None:
         """Tope de gasto de por vida de la campaña (unidad mínima de la moneda)."""
         await self._post(campaign_id, {"spend_cap": cap_minor})
+
+    # ---- Ciclo adaptativo: métricas y ajustes de presupuesto ----
+
+    async def insights(self, ad_id: str, since: date, until: date) -> list[dict[str, Any]]:
+        """Métricas diarias de un anuncio (una fila por día con entrega)."""
+        body = await self._get(
+            f"{ad_id}/insights",
+            {
+                "fields": "impressions,reach,clicks,spend,actions",
+                "time_increment": 1,
+                "time_range": {"since": since.isoformat(), "until": until.isoformat()},
+                "limit": 100,
+            },
+        )
+        return list(body.get("data", []))
+
+    async def update_adset_budget(
+        self, adset_id: str, *, daily_minor: int | None = None, lifetime_minor: int | None = None
+    ) -> None:
+        params: dict[str, Any] = {}
+        if daily_minor is not None:
+            params["daily_budget"] = daily_minor
+        if lifetime_minor is not None:
+            params["lifetime_budget"] = lifetime_minor
+        if params:
+            await self._post(adset_id, params)
 
     async def upload_image(self, ad_account: str, filename: str, data: bytes) -> dict[str, str]:
         """Sube la imagen a la biblioteca de la cuenta publicitaria → {hash, url}."""
