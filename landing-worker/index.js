@@ -5,6 +5,18 @@
 
 const SLUG = /^[a-z0-9][a-z0-9-]{2,80}$/;
 const IMG = /^[a-f0-9]{8,64}\.(jpg|png)$/;
+// El formulario solo puede enviarse a la API de AdaptAds; scripts solo propios y Turnstile.
+const CSP = [
+  "default-src 'none'",
+  "img-src 'self' https: data:",
+  "style-src 'unsafe-inline'",
+  "script-src 'unsafe-inline' https://challenges.cloudflare.com",
+  "frame-src https://challenges.cloudflare.com",
+  "connect-src https://challenges.cloudflare.com",
+  "form-action https://adaptads-api-2yskqouhoq-rj.a.run.app",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 function notFound() {
   return new Response(
@@ -15,7 +27,7 @@ function notFound() {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Método no permitido", { status: 405 });
     }
@@ -34,15 +46,26 @@ export default {
     } else {
       return notFound();
     }
+    // Caché del borde de Cloudflare: evita leer R2 en cada visita (60 s para el HTML,
+    // así una landing republicada se ve en menos de un minuto).
+    const cacheKey = new Request(new URL(request.url).origin + "/" + path, { method: "GET" });
+    const edge = caches.default;
+    const hit = await edge.match(cacheKey);
+    if (hit) {
+      return request.method === "HEAD" ? new Response(null, hit) : hit;
+    }
     const obj = await env.BUCKET.get(key);
     if (!obj) return notFound();
-    return new Response(request.method === "HEAD" ? null : obj.body, {
+    const res = new Response(obj.body, {
       headers: {
         "content-type": type,
         "cache-control": cache,
         "x-content-type-options": "nosniff",
         "referrer-policy": "strict-origin-when-cross-origin",
+        ...(type.startsWith("text/html") ? { "content-security-policy": CSP } : {}),
       },
     });
+    ctx.waitUntil(edge.put(cacheKey, res.clone()));
+    return request.method === "HEAD" ? new Response(null, res) : res;
   },
 };
