@@ -123,9 +123,12 @@ async def list_leads(
     ctx: OrgContext = Depends(get_org_context),
     plans: PlanRepository = Depends(get_plan_repository),
     landings: LandingRepository = Depends(get_landing_repository),
+    creatives: CreativeRepository = Depends(get_creative_repository),
 ) -> list[LeadOut]:
     if await plans.get(ctx.org_id, plan_id) is None:
         raise NotFoundError()
+    c = await creatives.get(ctx.org_id, plan_id)
+    landing_id = c.landing_id if c else None
     return [
         LeadOut(
             id=x.id,
@@ -135,7 +138,7 @@ async def list_leads(
             anuncio=x.utm_content,
             creado=x.created_at,
         )
-        for x in await landings.list_leads(ctx.org_id, plan_id)
+        for x in await landings.list_leads(ctx.org_id, plan_id, landing_id)
     ]
 
 
