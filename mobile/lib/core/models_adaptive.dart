@@ -153,3 +153,55 @@ const decisionTitulos = {
   'PREDICCION': 'Predicción',
   'APRENDIZAJE': 'Lo que aprendió',
 };
+
+/// Landing de AdaptAds (una por intención: negocio + oferta + objetivo).
+class LandingInfo {
+  LandingInfo({
+    required this.slug,
+    required this.objetivo,
+    required this.version,
+    required this.estado,
+    required this.formulario,
+    this.url,
+  });
+
+  factory LandingInfo.fromJson(Map<String, dynamic> j) => LandingInfo(
+    slug: j['slug'] as String,
+    url: j['url'] as String?,
+    objetivo: j['objetivo'] as String,
+    version: (j['version'] as num).toInt(),
+    estado: j['estado'] as String,
+    formulario: j['formulario'] as bool? ?? false,
+  );
+
+  final String slug;
+  final String? url;
+  final String objetivo;
+  final int version;
+  final String estado;
+  final bool formulario;
+}
+
+class LeadInfo {
+  LeadInfo({
+    required this.nombre,
+    required this.telefono,
+    required this.creado,
+    this.mensaje,
+    this.anuncio,
+  });
+
+  factory LeadInfo.fromJson(Map<String, dynamic> j) => LeadInfo(
+    nombre: j['nombre'] as String,
+    telefono: j['telefono'] as String,
+    mensaje: j['mensaje'] as String?,
+    anuncio: j['anuncio'] as String?,
+    creado: DateTime.parse(j['creado'] as String).toLocal(),
+  );
+
+  final String nombre;
+  final String telefono;
+  final String? mensaje;
+  final String? anuncio; // FACEBOOK-v1 …
+  final DateTime creado;
+}

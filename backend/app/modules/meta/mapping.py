@@ -10,6 +10,7 @@ OUTCOME_TRAFFIC (clics al enlace) hasta tener landing + pixel / formularios inst
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app.modules.plans.domain import Channel, Plan
 
@@ -161,6 +162,22 @@ def cta_spec(cta: str, link: str) -> dict[str, Any]:
     return {"type": cta, "value": {"link": link}}
 
 
+def with_utm(link: str, plan: Plan, channel: Channel, variante: int) -> str:
+    """Etiqueta el clic de cada anuncio para atribuir visitas y contactos de la landing.
+    Los enlaces de WhatsApp no se tocan."""
+    parts = urlsplit(link)
+    if not parts.scheme.startswith("http") or parts.netloc.endswith("wa.me"):
+        return link
+    query = dict(parse_qsl(parts.query))
+    query.update(
+        utm_source="meta",
+        utm_medium="paid",
+        utm_campaign=str(plan.id),
+        utm_content=f"{channel.tipo_canal}-v{variante}",
+    )
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 def build_creative_params(
     plan: Plan,
     channel: Channel,
@@ -171,6 +188,7 @@ def build_creative_params(
     link: str,
 ) -> dict[str, Any]:
     """Una variante de texto → un creativo (imagen + texto + titular + CTA)."""
+    link = with_utm(link, plan, channel, int(anuncio["variante"]))
     return {
         "name": f"{campaign_name(plan, channel)} · v{anuncio['variante']}"[:200],
         "object_story_spec": {

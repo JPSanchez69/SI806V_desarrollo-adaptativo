@@ -67,7 +67,7 @@ class LaunchService:
             )
         link = (
             c.destino_url
-            if c.destino_tipo == "WEB"
+            if c.destino_tipo in ("WEB", "LANDING")
             else whatsapp_link(ctx.organization.whatsapp_number)
         )
         if not link:

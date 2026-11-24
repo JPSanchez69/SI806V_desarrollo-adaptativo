@@ -447,3 +447,81 @@ class FakeAdaptiveRepository:
 
     async def commit(self):
         pass
+
+
+# ---------------------------------------------------------------------------
+# Landings
+# ---------------------------------------------------------------------------
+
+
+class FakePublisher:
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[bytes, str]] = {}
+        self.fail = False
+
+    async def put(self, key, data, content_type):
+        from app.modules.landings.storage import StorageError
+
+        if self.fail:
+            raise StorageError("R2 caído")
+        self.objects[key] = (data, content_type)
+
+
+class FakeTurnstile:
+    def __init__(self, ok: bool = True) -> None:
+        self.ok = ok
+        self.tokens: list[str] = []
+
+    async def verify(self, token, ip):
+        self.tokens.append(token)
+        return self.ok and bool(token)
+
+
+class FakeLandingRepository:
+    def __init__(self) -> None:
+        self.landings: dict = {}
+        self.leads: list = []
+
+    async def by_intent(self, org_id, intent_key):
+        return next(
+            (
+                copy.deepcopy(x)
+                for x in self.landings.values()
+                if x.organization_id == org_id and x.intent_key == intent_key
+            ),
+            None,
+        )
+
+    async def by_slug(self, slug):
+        return next((copy.deepcopy(x) for x in self.landings.values() if x.slug == slug), None)
+
+    async def get(self, org_id, landing_id):
+        x = self.landings.get(landing_id)
+        return copy.deepcopy(x) if x and x.organization_id == org_id else None
+
+    async def save(self, landing):
+        self.landings[landing.id] = copy.deepcopy(landing)
+
+    async def add_lead(self, lead):
+        self.leads.append(lead)
+
+    async def list_leads(self, org_id, plan_id):
+        return [
+            x
+            for x in self.leads
+            if x.organization_id == org_id and (not plan_id or x.plan_id == plan_id)
+        ]
+
+    async def leads_by_ad(self, plan_id):
+        from app.modules.landings.repository import parse_utm_content
+
+        out: dict = {}
+        for x in self.leads:
+            key = parse_utm_content(x.utm_content)
+            if x.plan_id == plan_id and key:
+                k = (key[0], key[1], x.created_at.date())
+                out[k] = out.get(k, 0) + 1
+        return out
+
+    async def commit(self):
+        pass

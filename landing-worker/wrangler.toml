@@ -1,0 +1,9 @@
+# Referencia de configuración (el despliegue lo hace deploy.sh vía la API de Cloudflare).
+name = "adaptads-landings"
+main = "index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "adaptads-landings"

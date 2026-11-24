@@ -124,10 +124,20 @@ jobs:
             META_AD_ACCOUNT_ID=${{ vars.META_AD_ACCOUNT_ID }}
             META_PAGE_ID=${{ vars.META_PAGE_ID }}
             META_API_VERSION=${{ vars.META_API_VERSION }}
+            CF_ACCOUNT_ID=${{ vars.CF_ACCOUNT_ID }}
+            LANDING_BASE_URL=${{ vars.LANDING_BASE_URL }}
+            PUBLIC_API_URL=${{ vars.PUBLIC_API_URL }}
+            TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
+            LEGAL_CONTACT_EMAIL=${{ vars.LEGAL_CONTACT_EMAIL }}
+            AI_IMAGES_ENABLED=${{ vars.AI_IMAGES_ENABLED || 'false' }}
           # La API usa el token de Meta solo para búsquedas de segmentación (lectura).
+          # R2 y Turnstile: landings (ADR-005, Plan C).
           secrets: |-
             DATABASE_URL=database-url:latest
             META_ACCESS_TOKEN=meta-access-token:latest
+            R2_ACCESS_KEY_ID=r2-access-key-id:latest
+            R2_SECRET_ACCESS_KEY=r2-secret-access-key:latest
+            TURNSTILE_SECRET_KEY=turnstile-secret-key:latest
 
       - name: Smoke test
         run: |

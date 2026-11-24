@@ -18,6 +18,7 @@ from app.modules.adaptive.repository import SqlAdaptiveRepository
 from app.modules.adaptive.service import AdaptiveService
 from app.modules.agent.repository import SqlAgentRepository
 from app.modules.ai.repository import SqlAiRepository
+from app.modules.landings.repository import SqlLandingRepository
 from app.modules.meta.graph import MetaAdsPort, MetaGraphClient
 from app.modules.meta.launch import LaunchCampaignHandler
 from app.modules.meta.repository import SqlMetaCampaignRepository
@@ -140,6 +141,7 @@ async def sync_insights(
         SqlAdaptiveRepository(session),
         ads,  # type: ignore[arg-type]  # MetaGraphClient implementa ambos puertos
         SqlAgentRepository(session),
+        landings=SqlLandingRepository(session),
     )
     return await svc.sync_all()
 

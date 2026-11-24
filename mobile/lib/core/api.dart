@@ -242,6 +242,18 @@ class AdaptadsApi {
     (d) => Plan.fromJson(_m(d)),
   );
 
+  // ---- Landings y contactos ----
+  /// Genera (o republica) la landing de la intención del plan y la deja como destino.
+  Future<LandingInfo> publishLanding(String planId) => _call(
+    () => _dio.post<dynamic>('/api/v1/planes/$planId/landing', options: _slow),
+    (d) => LandingInfo.fromJson(_m(d)),
+  );
+
+  Future<List<LeadInfo>> leads(String planId) => _call(
+    () => _dio.get<dynamic>('/api/v1/planes/$planId/leads'),
+    (d) => (d as List).map((x) => LeadInfo.fromJson(_m(x))).toList(),
+  );
+
   // ---- Anuncios: foto, destino y vista previa ----
   Future<CreativesPreview> creatives(String planId) => _call(
     () => _dio.get<dynamic>('/api/v1/planes/$planId/creativos'),

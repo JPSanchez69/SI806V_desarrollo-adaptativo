@@ -9,6 +9,7 @@
 """
 
 import logging
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -26,6 +27,7 @@ from app.modules.adaptive.repository import AdaptiveRepository, AgentDecision
 from app.modules.adaptive.simulation import simular
 from app.modules.agent.profile import BusinessProfile, completitud
 from app.modules.agent.repository import AgentRepository
+from app.modules.landings.repository import LandingRepository
 from app.modules.meta.graph import MetaApiError, MetaInsightsPort
 from app.modules.meta.mapping import to_minor_units
 from app.modules.meta.repository import MetaCampaign, MetaCampaignRepository
@@ -74,6 +76,20 @@ def parse_insight(raw: dict[str, Any], objetivo: str, tipo: str, variante: int) 
     )
 
 
+def sumar_leads(
+    rows: list[InsightRow], leads: dict[tuple[str, int, date], int]
+) -> list[InsightRow]:
+    """Suma a los resultados de Meta los contactos que dejó cada anuncio en la landing."""
+    if not leads:
+        return rows
+    restantes = dict(leads)
+    out = []
+    for r in rows:
+        extra = restantes.pop((r.tipo_canal, r.variante, r.fecha), 0)
+        out.append(replace(r, resultados=r.resultados + extra) if extra else r)
+    return out
+
+
 def total_canal(plan: Plan, ch: Channel) -> Decimal:
     """Presupuesto del canal para todo el plan (en DAILY, `presupuesto_asignado` es diario)."""
     if ch.budget_type == "DAILY":
@@ -108,12 +124,14 @@ class AdaptiveService:
         meta: MetaInsightsPort,
         agent: AgentRepository | None = None,
         hoy: date | None = None,
+        landings: "LandingRepository | None" = None,
     ) -> None:
         self._plans = plans
         self._metas = metas
         self._repo = repo
         self._meta = meta
         self._agent = agent
+        self._landings = landings  # contactos de la landing por anuncio (utm_content)
         self._hoy = hoy or date.today()
 
     async def sync_all(self) -> dict[str, int]:
@@ -144,6 +162,8 @@ class AdaptiveService:
                 ad_ids[key] = a["ad_id"]
                 for raw in await self._meta.insights(a["ad_id"], desde, self._hoy):
                     nuevas.append(parse_insight(raw, plan.objetivo, *key))
+        if self._landings is not None:
+            nuevas = sumar_leads(nuevas, await self._landings.leads_by_ad(plan.id))
         await self._repo.upsert_insights(plan.organization_id, plan.id, nuevas, "REAL", ad_ids)
         await self._repo.commit()
 

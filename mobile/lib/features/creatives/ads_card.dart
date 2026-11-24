@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -42,6 +43,22 @@ class _AdsCardState extends ConsumerState<AdsCard> {
   }
 
   Future<void> _destino(String tipo) async {
+    if (tipo == 'LANDING') {
+      setState(() => _busy = true);
+      try {
+        final l = await ref.read(apiProvider).publishLanding(widget.plan.id);
+        ref.invalidate(creativesProvider(widget.plan.id));
+        if (mounted) {
+          Clipboard.setData(ClipboardData(text: l.url ?? ''));
+          showInfo(context, 'Landing publicada (enlace copiado): ${l.url}');
+        }
+      } catch (e) {
+        if (mounted) showError(context, e);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+      return;
+    }
     String? url;
     if (tipo == 'WEB') {
       final ctrl = TextEditingController(text: 'https://');
@@ -131,7 +148,11 @@ class _AdsCardState extends ConsumerState<AdsCard> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Destino: ${c.destinoTipo == 'WEB' ? 'sitio web' : 'WhatsApp'}'
+                          'Destino: ${switch (c.destinoTipo) {
+                            'WEB' => 'sitio web',
+                            'LANDING' => 'landing de AdaptAds',
+                            _ => 'WhatsApp',
+                          }}'
                           '${c.destinoUrl != null ? '\n${c.destinoUrl}' : ' (sin configurar)'}',
                           style: t.bodySmall,
                         ),
@@ -166,6 +187,10 @@ class _AdsCardState extends ConsumerState<AdsCard> {
                   PopupMenuButton<String>(
                     onSelected: _destino,
                     itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'LANDING',
+                        child: Text('Destino: landing de AdaptAds (recomendado)'),
+                      ),
                       PopupMenuItem(
                         value: 'WHATSAPP',
                         child: Text('Destino: WhatsApp del negocio'),

@@ -60,6 +60,25 @@ class Settings(BaseSettings):
     api_rate_per_minute: int = 120  # requests por usuario/IP por minuto (toda la API)
     gcp_access_token: str = ""  # solo local; en Cloud Run se usa el metadata server
 
+    # Landings (ADR-005 Plan C): HTML estático en Cloudflare R2, servido por un Worker en
+    # *.workers.dev. El formulario de contactos llega a la API pública (public_api_url).
+    cf_account_id: str = ""
+    r2_bucket: str = "adaptads-landings"
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    landing_base_url: str = ""  # https://adaptads-landings.<subdominio>.workers.dev
+    public_api_url: str = ""  # URL pública de esta API (acción del formulario)
+    turnstile_site_key: str = ""
+    turnstile_secret_key: str = ""
+    lead_rate_per_minute: int = 5  # envíos del formulario por IP y landing
+
+    # Imágenes generadas con IA: solo si el crédito de GCP cubre Vertex (docs/09, parte B).
+    ai_images_enabled: bool = False
+    ai_image_model: str = "gemini-3.1-flash-lite-image"
+    ai_image_price_usd: float = 0.034  # por imagen 1K (Vertex, endpoint global)
+    ai_images_budget_usd: float = 5.0  # tope global; al llegar se pide una foto
+    ai_images_per_plan: int = 3
+
     @property
     def ai_configured(self) -> bool:
         return bool(self.gcp_project and self.vertex_model)
@@ -68,6 +87,27 @@ class Settings(BaseSettings):
     def meta_configured(self) -> bool:
         """La API solo necesita saber a qué cuenta/página apunta; el token vive en el worker."""
         return bool(self.meta_ad_account_id and self.meta_page_id)
+
+    @property
+    def landings_configured(self) -> bool:
+        return bool(
+            self.cf_account_id
+            and self.r2_access_key_id
+            and self.r2_secret_access_key
+            and self.landing_base_url
+        )
+
+    @field_validator(
+        "r2_access_key_id",
+        "r2_secret_access_key",
+        "turnstile_secret_key",
+        "meta_access_token",
+        mode="before",
+    )
+    @classmethod
+    def _strip_secret(cls, value: object) -> object:
+        # Secret Manager puede traer saltos de línea si se guardó desde PowerShell.
+        return value.strip() if isinstance(value, str) else value
 
     @property
     def tasks_configured(self) -> bool:
