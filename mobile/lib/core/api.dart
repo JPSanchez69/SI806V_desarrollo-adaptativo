@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import 'models.dart';
+import 'models_adaptive.dart';
 import 'models_agent.dart';
 import 'models_ai.dart';
 
@@ -208,6 +209,23 @@ class AdaptadsApi {
 
   Future<void> pause(String planId) =>
       _call(() => _dio.post<dynamic>('/api/v1/planes/$planId/pausar'), (_) {});
+
+  // ---- Ciclo adaptativo: resultados, decisiones y demo ----
+  Future<PlanResults> results(String planId) => _call(
+    () => _dio.get<dynamic>('/api/v1/planes/$planId/resultados'),
+    (d) => PlanResults.fromJson(_m(d)),
+  );
+
+  Future<List<AgentDecision>> decisions(String planId) => _call(
+    () => _dio.get<dynamic>('/api/v1/planes/$planId/decisiones'),
+    (d) => (d as List).map((x) => AgentDecision.fromJson(_m(x))).toList(),
+  );
+
+  /// Crea (o devuelve) la campaña de demostración simulada de la organización.
+  Future<Plan> createDemo() => _call(
+    () => _dio.post<dynamic>('/api/v1/planes/demo', options: _slow),
+    (d) => Plan.fromJson(_m(d)),
+  );
 
   // ---- Anuncios: foto, destino y vista previa ----
   Future<CreativesPreview> creatives(String planId) => _call(

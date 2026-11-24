@@ -70,6 +70,11 @@ class _PlansScaffold extends ConsumerWidget {
             : Text(org?.nombre ?? 'AdaptAds'),
         actions: [
           IconButton(
+            tooltip: 'Ver demostración del ciclo adaptativo',
+            icon: const Icon(Icons.science_outlined),
+            onPressed: () => _openDemo(context, ref),
+          ),
+          IconButton(
             tooltip: 'Uso y consumo',
             icon: const Icon(Icons.insights_outlined),
             onPressed: () => context.push('/uso'),
@@ -129,6 +134,17 @@ class _PlansScaffold extends ConsumerWidget {
   }
 }
 
+Future<void> _openDemo(BuildContext context, WidgetRef ref) async {
+  try {
+    showInfo(context, 'Preparando la demostración…');
+    final demo = await ref.read(apiProvider).createDemo();
+    ref.invalidate(plansProvider);
+    if (context.mounted) context.push('/planes/${demo.id}');
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}
+
 class _PlanCard extends StatelessWidget {
   const _PlanCard({required this.plan});
 
@@ -152,6 +168,15 @@ class _PlanCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(child: Text(plan.nombre, style: theme.textTheme.titleMedium)),
+                  if (plan.esDemo)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 6),
+                      child: Chip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: Icon(Icons.science_outlined, size: 16),
+                        label: Text('Simulación'),
+                      ),
+                    ),
                   EstadoChip(plan.estado),
                 ],
               ),
