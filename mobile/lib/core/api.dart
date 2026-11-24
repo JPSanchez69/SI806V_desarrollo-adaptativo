@@ -192,6 +192,45 @@ class AdaptadsApi {
   Future<void> launch(String planId) =>
       _call(() => _dio.post('/api/v1/planes/$planId/lanzar'), (_) {});
 
+  // ---- Anuncios: foto, destino y vista previa ----
+  Future<CreativesPreview> creatives(String planId) => _call(
+    () => _dio.get<dynamic>('/api/v1/planes/$planId/creativos'),
+    (d) => CreativesPreview.fromJson(_m(d)),
+  );
+
+  Future<CreativesPreview> uploadAdImage(
+    String planId, {
+    required List<int> bytes,
+    required String filename,
+  }) {
+    final lower = filename.toLowerCase();
+    final mime = lower.endsWith('.png') ? 'png' : 'jpeg';
+    final form = FormData.fromMap({
+      'imagen': MultipartFile.fromBytes(
+        bytes,
+        filename: filename,
+        contentType: DioMediaType('image', mime),
+      ),
+    });
+    return _call(
+      () => _dio.post<dynamic>(
+        '/api/v1/planes/$planId/creativos/imagen',
+        data: form,
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
+      ),
+      (d) => CreativesPreview.fromJson(_m(d)),
+    );
+  }
+
+  Future<CreativesPreview> setAdDestination(String planId, {required String tipo, String? url}) =>
+      _call(
+        () => _dio.put<dynamic>(
+          '/api/v1/planes/$planId/creativos/destino',
+          data: {'tipo': tipo, 'url': ?url},
+        ),
+        (d) => CreativesPreview.fromJson(_m(d)),
+      );
+
   // ---- Agente: entrevista y diagnóstico ----
   static final _slow = Options(receiveTimeout: const Duration(seconds: 60));
 

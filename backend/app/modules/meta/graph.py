@@ -1,5 +1,6 @@
 """Adaptador HTTP de la Meta Graph / Marketing API (puerto MetaAdsPort)."""
 
+import base64
 import json
 from typing import Any, Protocol
 
@@ -34,6 +35,12 @@ class MetaApiError(Exception):
 class MetaAdsPort(Protocol):
     async def create_campaign(self, ad_account: str, params: dict[str, Any]) -> str | None: ...
     async def create_adset(self, ad_account: str, params: dict[str, Any]) -> str | None: ...
+    async def create_adcreative(self, ad_account: str, params: dict[str, Any]) -> str | None: ...
+    async def create_ad(self, ad_account: str, params: dict[str, Any]) -> str | None: ...
+
+
+class MetaImagePort(Protocol):
+    async def upload_image(self, ad_account: str, filename: str, data: bytes) -> dict[str, str]: ...
 
 
 class MetaSearchPort(Protocol):
@@ -174,3 +181,22 @@ class MetaGraphClient:
 
     async def create_adset(self, ad_account: str, params: dict[str, Any]) -> str | None:
         return (await self._post(f"{ad_account}/adsets", params)).get("id")
+
+    async def create_adcreative(self, ad_account: str, params: dict[str, Any]) -> str | None:
+        return (await self._post(f"{ad_account}/adcreatives", params)).get("id")
+
+    async def create_ad(self, ad_account: str, params: dict[str, Any]) -> str | None:
+        return (await self._post(f"{ad_account}/ads", params)).get("id")
+
+    async def upload_image(self, ad_account: str, filename: str, data: bytes) -> dict[str, str]:
+        """Sube la imagen a la biblioteca de la cuenta publicitaria → {hash, url}."""
+        body = await self._request(
+            "POST",
+            f"{ad_account}/adimages",
+            {"bytes": base64.b64encode(data).decode(), "name": filename},
+            timeout=60,
+        )
+        img = next(iter((body.get("images") or {}).values()), {})
+        if not img.get("hash"):
+            raise MetaApiError(f"Meta no devolvió el hash de la imagen: {str(body)[:200]}")
+        return {"hash": img["hash"], "url": img.get("url") or img.get("permalink_url") or ""}

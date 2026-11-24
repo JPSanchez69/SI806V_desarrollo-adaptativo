@@ -153,3 +153,45 @@ def build_adset_params(
         params["destination_type"] = "WHATSAPP"
         params["promoted_object"] = {"page_id": page_id}
     return params
+
+
+def cta_spec(cta: str, link: str) -> dict[str, Any]:
+    if cta == "WHATSAPP_MESSAGE":
+        return {"type": "WHATSAPP_MESSAGE", "value": {"app_destination": "WHATSAPP"}}
+    return {"type": cta, "value": {"link": link}}
+
+
+def build_creative_params(
+    plan: Plan,
+    channel: Channel,
+    anuncio: dict[str, Any],
+    *,
+    page_id: str,
+    image_hash: str,
+    link: str,
+) -> dict[str, Any]:
+    """Una variante de texto → un creativo (imagen + texto + titular + CTA)."""
+    return {
+        "name": f"{campaign_name(plan, channel)} · v{anuncio['variante']}"[:200],
+        "object_story_spec": {
+            "page_id": page_id,
+            "link_data": {
+                "image_hash": image_hash,
+                "link": link,
+                "message": anuncio["texto"],
+                "name": anuncio.get("titular") or plan.nombre[:40],
+                "call_to_action": cta_spec(anuncio.get("cta") or "LEARN_MORE", link),
+            },
+        },
+    }
+
+
+def build_ad_params(
+    plan: Plan, channel: Channel, variante: int, adset_id: str, creative_id: str
+) -> dict[str, Any]:
+    return {
+        "name": f"{campaign_name(plan, channel)} · anuncio v{variante}"[:200],
+        "adset_id": adset_id,
+        "creative": {"creative_id": creative_id},
+        "status": "PAUSED",
+    }

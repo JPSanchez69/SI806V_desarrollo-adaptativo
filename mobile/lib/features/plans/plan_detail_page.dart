@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../shared/ui.dart';
 import '../ai/ai_card.dart';
+import '../creatives/ads_card.dart';
 
 const _canalIcon = {
   'FACEBOOK': Icons.facebook,
@@ -93,6 +94,8 @@ class PlanDetailPage extends ConsumerWidget {
                 plan: p,
                 run: (a, {ok}) => _run(context, ref, a, ok: ok),
               ),
+              const SizedBox(height: 12),
+              AdsCard(plan: p),
               const SizedBox(height: 12),
               _MetaCard(plan: p, onChanged: () => _refresh(ref)),
               const SizedBox(height: 24),
