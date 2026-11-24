@@ -189,3 +189,25 @@ def test_firma_sigv4_estable():
         "AWS4-HMAC-SHA256 Credential=AK/20261124/auto/s3/aws4_request, "
         "SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature="
     )
+
+
+def test_token_largo_de_turnstile_llega_completo(client, auth, org, turnstile):
+    p = _plan(client, auth)
+    landing = client.post(f"{BASE}/{p['id']}/landing", headers=auth).json()
+    token = "t" * 2048  # los tokens reales superan los 1.000 caracteres
+    r = client.post(
+        f"{PUBLIC}/{landing['slug']}/leads",
+        data={"nombre": "Ana", "telefono": "987654321", "cf-turnstile-response": token},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and "gracias=1" in r.headers["location"]
+    assert turnstile.tokens[-1] == token
+
+
+def test_landing_espera_el_captcha_y_muestra_errores(client, auth, org, publisher):
+    p = _plan(client, auth, nombre="interno-123", descripcion_negocio="tortas personalizadas")
+    landing = client.post(f"{BASE}/{p['id']}/landing", headers=auth).json()
+    html = publisher.objects[f"landings/{landing['slug']}/index.html"][0].decode()
+    assert 'id="enviar" class="btn alt" type="submit" disabled' in html
+    assert 'data-callback="adaptadsOk"' in html and 'id="error"' in html
+    assert "<h1>Tortas personalizadas</h1>" in html and "interno-123" not in html
