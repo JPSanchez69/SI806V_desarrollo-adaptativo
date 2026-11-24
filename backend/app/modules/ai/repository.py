@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, Text, select, text, update
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, Text, func, select, text, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -90,6 +90,8 @@ class AiRepository(Protocol):
         self, org_id: UUID, input_hash: str, ttl: timedelta
     ) -> AiProposal | None: ...
     async def mark_applied(self, pid: UUID) -> None: ...
+    async def feature_spend_usd(self, feature: str) -> float: ...
+    async def feature_count(self, plan_id: UUID, feature: str) -> int: ...
     async def usage_summary(self, org_id: UUID, desde: date, hasta: date) -> dict[str, Any]: ...
     async def commit(self) -> None: ...
 
@@ -168,6 +170,25 @@ class SqlAiRepository:
 
     async def add_usage(self, row: AiUsage) -> None:
         self._s.add(AiUsageModel(**row.__dict__))
+
+    async def feature_spend_usd(self, feature: str) -> float:
+        """Gasto total (todas las organizaciones) de una función: tope global de imágenes."""
+        v = await self._s.scalar(
+            select(func.coalesce(func.sum(AiUsageModel.cost_usd), 0)).where(
+                AiUsageModel.feature == feature
+            )
+        )
+        return float(v or 0)
+
+    async def feature_count(self, plan_id: UUID, feature: str) -> int:
+        v = await self._s.scalar(
+            select(func.count()).where(
+                AiUsageModel.plan_id == plan_id,
+                AiUsageModel.feature == feature,
+                AiUsageModel.status == "OK",
+            )
+        )
+        return int(v or 0)
 
     async def add_proposal(self, p: AiProposal) -> None:
         self._s.add(AiProposalModel(**p.__dict__))

@@ -284,6 +284,23 @@ class AdaptadsApi {
     );
   }
 
+  /// Genera una imagen con IA (con autocrítica). Tarda unos segundos.
+  Future<CreativesPreview> generateAdImage(String planId) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/planes/$planId/creativos/generar',
+      options: Options(receiveTimeout: const Duration(seconds: 90)),
+    ),
+    (d) => CreativesPreview.fromJson(_m(d)),
+  );
+
+  Future<CreativesPreview> useAdImage(String planId, String candidateId) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/planes/$planId/creativos/ia/$candidateId/usar',
+      options: Options(receiveTimeout: const Duration(seconds: 90)),
+    ),
+    (d) => CreativesPreview.fromJson(_m(d)),
+  );
+
   Future<CreativesPreview> setAdDestination(String planId, {required String tipo, String? url}) =>
       _call(
         () => _dio.put<dynamic>(

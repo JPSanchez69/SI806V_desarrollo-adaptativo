@@ -293,6 +293,16 @@ class FakeAiRepository:
     async def add_usage(self, row):
         self.usage.append(copy.deepcopy(row))
 
+    async def feature_spend_usd(self, feature):
+        return float(sum(u.cost_usd for u in self.usage if u.feature == feature))
+
+    async def feature_count(self, plan_id, feature):
+        return sum(
+            1
+            for u in self.usage
+            if u.plan_id == plan_id and u.feature == feature and u.status == "OK"
+        )
+
     async def add_proposal(self, p):
         self.proposals[p.id] = copy.deepcopy(p)
 
@@ -528,3 +538,29 @@ class FakeLandingRepository:
 
     async def commit(self):
         pass
+
+
+class FakeImageGen:
+    """Simula Vertex: `puntajes` define la nota del crítico en cada intento."""
+
+    def __init__(self, puntajes=(8,), fail=False) -> None:
+        self.puntajes = list(puntajes)
+        self.prompts: list[str] = []
+        self.fail = fail
+
+    async def generate(self, prompt):
+        from app.modules.creatives.ai_images import ImageGenError
+
+        if self.fail:
+            raise ImageGenError("filtro de seguridad")
+        self.prompts.append(prompt)
+        return bytes([0xFF, 0xD8]) + f"img{len(self.prompts)}".encode(), "image/jpeg"
+
+    async def critique(self, data, mime, contexto):
+        n = self.puntajes.pop(0) if self.puntajes else 8
+        return {
+            "puntaje": n,
+            "tiene_texto": n < 7,
+            "problemas": [] if n >= 7 else ["tiene texto visible"],
+            "_tokens": (1200, 60),
+        }
