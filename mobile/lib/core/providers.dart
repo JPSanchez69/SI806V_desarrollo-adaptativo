@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'api.dart';
 import 'config.dart';
 import 'models.dart';
+import 'models_adaptive.dart';
 import 'models_ai.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
@@ -101,4 +102,12 @@ final usageProvider = FutureProvider.autoDispose<Usage>((ref) {
 
 final creativesProvider = FutureProvider.autoDispose.family<CreativesPreview, String>(
   (ref, id) => ref.watch(apiProvider).creatives(id),
+);
+
+final resultsProvider = FutureProvider.autoDispose.family<PlanResults, String>(
+  (ref, id) => ref.watch(apiProvider).results(id),
+);
+
+final decisionsProvider = FutureProvider.autoDispose.family<List<AgentDecision>, String>(
+  (ref, id) => ref.watch(apiProvider).decisions(id),
 );

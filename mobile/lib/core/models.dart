@@ -162,6 +162,7 @@ class Plan {
     this.descripcion,
     this.canales = const [],
     this.ultimaOptimizacion,
+    this.esDemo = false,
   });
 
   factory Plan.fromJson(Map<String, dynamic> j) => Plan(
@@ -183,6 +184,7 @@ class Plan {
     ultimaOptimizacion: j['ultima_optimizacion'] == null
         ? null
         : Optimization.fromJson(j['ultima_optimizacion'] as Map<String, dynamic>),
+    esDemo: (j['es_demo'] as bool?) ?? false,
   );
 
   final String id;
@@ -200,8 +202,15 @@ class Plan {
   final List<Channel> canales;
   final Optimization? ultimaOptimizacion;
 
+  /// Campaña de demostración: métricas simuladas, nunca se publica en Meta.
+  final bool esDemo;
+
   bool get editable => estado == 'BORRADOR' || estado == 'OPTIMIZADO';
-  bool get lanzable => estado == 'OPTIMIZADO' || estado == 'LISTO';
+  bool get lanzable => !esDemo && (estado == 'OPTIMIZADO' || estado == 'LISTO');
+
+  /// Tiene métricas que mostrar (campaña en Meta o demo).
+  bool get conResultados =>
+      esDemo || estado == 'ACTIVO' || estado == 'PAUSADO' || estado == 'FINALIZADO';
 }
 
 class MetaCampaign {
