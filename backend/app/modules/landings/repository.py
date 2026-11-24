@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Integer, Text, func, select
+from sqlalchemy import DateTime, Integer, Text, and_, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -95,7 +95,9 @@ class LandingRepository(Protocol):
     async def get(self, org_id: UUID, landing_id: UUID) -> LandingPage | None: ...
     async def save(self, landing: LandingPage) -> None: ...
     async def add_lead(self, lead: Lead) -> None: ...
-    async def list_leads(self, org_id: UUID, plan_id: UUID | None) -> list[Lead]: ...
+    async def list_leads(
+        self, org_id: UUID, plan_id: UUID | None, landing_id: UUID | None = None
+    ) -> list[Lead]: ...
     async def leads_by_ad(self, plan_id: UUID) -> dict[tuple[str, int, date], int]: ...
     async def commit(self) -> None: ...
 
@@ -144,10 +146,19 @@ class SqlLandingRepository:
         self._s.add(LeadModel(**lead.__dict__))
         await self._s.flush()
 
-    async def list_leads(self, org_id: UUID, plan_id: UUID | None) -> list[Lead]:
+    async def list_leads(
+        self, org_id: UUID, plan_id: UUID | None, landing_id: UUID | None = None
+    ) -> list[Lead]:
+        """Contactos del plan: los que trajo un anuncio (utm_campaign) y, si se indica la
+        landing del plan, también las visitas directas a ella (sin plan atribuido)."""
         q = select(LeadModel).where(LeadModel.organization_id == org_id)
         if plan_id is not None:
-            q = q.where(LeadModel.plan_id == plan_id)
+            cond = LeadModel.plan_id == plan_id
+            if landing_id is not None:
+                cond = or_(
+                    cond, and_(LeadModel.plan_id.is_(None), LeadModel.landing_id == landing_id)
+                )
+            q = q.where(cond)
         rows = await self._s.scalars(q.order_by(LeadModel.created_at.desc()).limit(200))
         return [Lead(**{k: getattr(m, k) for k in Lead.__dataclass_fields__}) for m in rows]
 

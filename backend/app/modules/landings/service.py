@@ -67,6 +67,14 @@ def _frase(texto: str) -> str:
     return t[:1].upper() + t[1:]
 
 
+def _corta(texto: str, n: int) -> str:
+    """Recorta en una palabra completa y agrega "…" si hizo falta."""
+    if len(texto) <= n:
+        return texto
+    corte = texto[: n - 1].rsplit(" ", 1)[0].rstrip(" ,;:.-")
+    return f"{corte}…"
+
+
 def intent_key(oferta: str, objetivo_plan: str) -> str:
     base = f"{normalizar_oferta(oferta)}|{familia(objetivo_plan)}"
     return hashlib.sha256(base.encode()).hexdigest()[:24]
@@ -124,8 +132,12 @@ class LandingService:
         api = self._s.public_api_url.rstrip("/")
         return {
             "negocio": ctx.organization.name,
-            "titular": _frase(fb.get("titular") or descripcion or ctx.organization.name)[:80],
-            "texto": _frase(textos[0] if textos else descripcion or ctx.organization.name)[:240],
+            "titular": _corta(
+                _frase(fb.get("titular") or descripcion or ctx.organization.name), 80
+            ),
+            "texto": _corta(
+                _frase(textos[0] if textos else descripcion or ctx.organization.name), 240
+            ),
             "puntos": puntos[:3],
             "imagen_url": (c.image_public_url or c.image_url) if c else None,
             "whatsapp_url": whatsapp_link(ctx.organization.whatsapp_number),

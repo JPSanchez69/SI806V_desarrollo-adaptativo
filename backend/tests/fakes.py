@@ -505,12 +505,15 @@ class FakeLandingRepository:
     async def add_lead(self, lead):
         self.leads.append(lead)
 
-    async def list_leads(self, org_id, plan_id):
-        return [
-            x
-            for x in self.leads
-            if x.organization_id == org_id and (not plan_id or x.plan_id == plan_id)
-        ]
+    async def list_leads(self, org_id, plan_id, landing_id=None):
+        def es_del_plan(x):
+            if not plan_id:
+                return True
+            if x.plan_id == plan_id:
+                return True
+            return x.plan_id is None and landing_id is not None and x.landing_id == landing_id
+
+        return [x for x in self.leads if x.organization_id == org_id and es_del_plan(x)]
 
     async def leads_by_ad(self, plan_id):
         from app.modules.landings.repository import parse_utm_content

@@ -51,8 +51,9 @@ class LeadsCard extends ConsumerWidget {
                             subtitle: Text(
                               [
                                 l.telefono,
-                                if (l.anuncio != null)
-                                  'vino de ${canales[l.anuncio!.split('-').first] ?? l.anuncio}',
+                                l.anuncio != null
+                                    ? 'vino de ${canales[l.anuncio!.split('-').first] ?? l.anuncio}'
+                                    : 'visita directa',
                                 DateFormat('dd/MM HH:mm').format(l.creado),
                                 if (l.mensaje != null) '«${l.mensaje}»',
                               ].join(' · '),

@@ -211,3 +211,25 @@ def test_landing_espera_el_captcha_y_muestra_errores(client, auth, org, publishe
     assert 'id="enviar" class="btn alt" type="submit" disabled' in html
     assert 'data-callback="adaptadsOk"' in html and 'id="error"' in html
     assert "<h1>Tortas personalizadas</h1>" in html and "interno-123" not in html
+
+
+def test_visita_directa_a_la_landing_aparece_en_el_plan(client, auth, org, landing_repo):
+    p = _plan(client, auth)
+    landing = client.post(f"{BASE}/{p['id']}/landing", headers=auth).json()
+    client.post(
+        f"{PUBLIC}/{landing['slug']}/leads",
+        data={"nombre": "Directo", "telefono": "987654321", "cf-turnstile-response": "tok"},
+        follow_redirects=False,
+    )
+    assert landing_repo.leads[0].plan_id is None  # no vino de un anuncio
+    leads = client.get(f"{BASE}/{p['id']}/leads", headers=auth).json()
+    assert [x["nombre"] for x in leads] == ["Directo"] and leads[0]["anuncio"] is None
+
+
+def test_titulo_largo_se_corta_en_palabra_completa(client, auth, org, publisher):
+    larga = "Paquetes de carteras con accesorios para personalizar y billetera del mismo diseño"
+    p = _plan(client, auth, descripcion_negocio=larga * 2)
+    landing = client.post(f"{BASE}/{p['id']}/landing", headers=auth).json()
+    html = publisher.objects[f"landings/{landing['slug']}/index.html"][0].decode()
+    h1 = html.split("<h1>")[1].split("</h1>")[0]
+    assert len(h1) <= 80 and h1.endswith("…") and not h1.endswith(" …")
