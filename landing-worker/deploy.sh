@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${CF_ACCOUNT_ID:?define CF_ACCOUNT_ID}"
 PROJECT="${GCP_PROJECT:-adaptads-dev-514305}"
-TOKEN=$(gcloud secrets versions access latest --secret cloudflare-workers-token --project "$PROJECT")
+TOKEN=$(gcloud secrets versions access latest --secret cloudflare-workers-token --project "$PROJECT" | tr -d "
+")
 API="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/adaptads-landings"
 META='{"main_module":"index.js","compatibility_date":"2026-11-01","bindings":[{"type":"r2_bucket","name":"BUCKET","bucket_name":"adaptads-landings"}]}'
 curl -fsS -X PUT "$API" -H "Authorization: Bearer $TOKEN" \
