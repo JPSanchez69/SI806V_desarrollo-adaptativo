@@ -224,14 +224,19 @@ class MetaStatus {
     required this.campanas,
     this.lanzamientoEstado,
     this.lanzamientoError,
+    this.cambioEstado,
+    this.cambioError,
   });
 
   factory MetaStatus.fromJson(Map<String, dynamic> j) {
     final l = j['lanzamiento'] as Map<String, dynamic>?;
+    final c = j['cambio_estado'] as Map<String, dynamic>?;
     return MetaStatus(
       planEstado: j['plan_estado'] as String,
       lanzamientoEstado: l?['estado'] as String?,
       lanzamientoError: l?['error'] as String?,
+      cambioEstado: c?['estado'] as String?,
+      cambioError: c?['error'] as String?,
       campanas: (j['campanas'] as List)
           .map((c) => MetaCampaign.fromJson(c as Map<String, dynamic>))
           .toList(),
@@ -243,5 +248,36 @@ class MetaStatus {
   final String? lanzamientoError;
   final List<MetaCampaign> campanas;
 
-  bool get enCurso => lanzamientoEstado == 'PENDING' || lanzamientoEstado == 'DISPATCHED';
+  /// Último activar/pausar (null si nunca se pidió).
+  final String? cambioEstado;
+  final String? cambioError;
+
+  static bool _vuelo(String? e) => e == 'PENDING' || e == 'DISPATCHED';
+
+  bool get enCurso => _vuelo(lanzamientoEstado) || _vuelo(cambioEstado);
+}
+
+/// Lo que se confirma antes de activar: gasto máximo por canal y total.
+class ActivationSummary {
+  ActivationSummary({
+    required this.moneda,
+    required this.dias,
+    required this.gastoMaximo,
+    required this.canales,
+  });
+
+  factory ActivationSummary.fromJson(Map<String, dynamic> j) => ActivationSummary(
+    moneda: j['moneda'] as String,
+    dias: (j['dias'] as num).toInt(),
+    gastoMaximo: double.parse(j['gasto_maximo'].toString()),
+    canales: {
+      for (final c in (j['canales'] as List).cast<Map<String, dynamic>>())
+        c['tipo_canal'] as String: double.parse(c['gasto_maximo'].toString()),
+    },
+  );
+
+  final String moneda;
+  final int dias;
+  final double gastoMaximo;
+  final Map<String, double> canales;
 }

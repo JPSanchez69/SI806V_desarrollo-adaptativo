@@ -224,6 +224,24 @@ class FakeMetaAds:
         self.ads.append(params)
         return f"ad_{len(self.ads)}"
 
+    # ---- activar / pausar ----
+    async def update_status(self, object_id, status):
+        if not hasattr(self, "status_calls"):
+            self.status_calls = []
+        err = getattr(self, "fail_status", None)
+        if err is not None:
+            self.fail_status = None
+            raise err
+        self.status_calls.append((object_id, status))
+
+    async def set_spend_cap(self, campaign_id, cap_minor):
+        if not hasattr(self, "caps"):
+            self.caps = {}
+        err = getattr(self, "fail_cap", None)
+        if err is not None:
+            raise err
+        self.caps[campaign_id] = cap_minor
+
 
 # ---------------------------------------------------------------------------
 # IA

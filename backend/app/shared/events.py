@@ -29,6 +29,7 @@ from app.shared.types import utcnow
 log = logging.getLogger("adaptads.events")
 
 CAMPAIGN_LAUNCH_REQUESTED = "CampaignLaunchRequested"
+CAMPAIGN_STATUS_REQUESTED = "CampaignStatusRequested"  # activar / pausar
 MAX_ATTEMPTS = 5
 
 

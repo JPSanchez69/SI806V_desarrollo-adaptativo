@@ -39,6 +39,13 @@ class MetaAdsPort(Protocol):
     async def create_ad(self, ad_account: str, params: dict[str, Any]) -> str | None: ...
 
 
+class MetaStatusPort(Protocol):
+    """Cambios de estado (activar/pausar) y tope de gasto de la campaña."""
+
+    async def update_status(self, object_id: str, status: str) -> None: ...
+    async def set_spend_cap(self, campaign_id: str, cap_minor: int) -> None: ...
+
+
 class MetaImagePort(Protocol):
     async def upload_image(self, ad_account: str, filename: str, data: bytes) -> dict[str, str]: ...
 
@@ -187,6 +194,14 @@ class MetaGraphClient:
 
     async def create_ad(self, ad_account: str, params: dict[str, Any]) -> str | None:
         return (await self._post(f"{ad_account}/ads", params)).get("id")
+
+    async def update_status(self, object_id: str, status: str) -> None:
+        """ACTIVE | PAUSED sobre una campaña, conjunto de anuncios o anuncio."""
+        await self._post(object_id, {"status": status})
+
+    async def set_spend_cap(self, campaign_id: str, cap_minor: int) -> None:
+        """Tope de gasto de por vida de la campaña (unidad mínima de la moneda)."""
+        await self._post(campaign_id, {"spend_cap": cap_minor})
 
     async def upload_image(self, ad_account: str, filename: str, data: bytes) -> dict[str, str]:
         """Sube la imagen a la biblioteca de la cuenta publicitaria → {hash, url}."""

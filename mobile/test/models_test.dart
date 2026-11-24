@@ -187,4 +187,26 @@ void main() {
     );
     expect(red.code, 'NETWORK');
   });
+
+  test('activar/pausar: estado en vuelo y resumen del gasto', () {
+    final st = MetaStatus.fromJson({
+      'plan_estado': 'LANZADO',
+      'lanzamiento': {'estado': 'DONE', 'error': null},
+      'cambio_estado': {'estado': 'DISPATCHED', 'error': null},
+      'campanas': <dynamic>[],
+    });
+    expect(st.enCurso, isTrue);
+    final s = ActivationSummary.fromJson({
+      'plan_estado': 'LANZADO',
+      'moneda': 'PEN',
+      'dias': 10,
+      'gasto_maximo': '150.00',
+      'canales': [
+        {'tipo_canal': 'FACEBOOK', 'gasto_maximo': '100.00'},
+        {'tipo_canal': 'INSTAGRAM', 'gasto_maximo': '50.00'},
+      ],
+    });
+    expect(s.gastoMaximo, 150);
+    expect(s.canales['INSTAGRAM'], 50);
+  });
 }

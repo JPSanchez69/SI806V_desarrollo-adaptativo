@@ -526,11 +526,52 @@ class _MetaCardState extends ConsumerState<_MetaCard> {
     }
   }
 
+  Future<void> _activate() async {
+    setState(() => _launching = true);
+    try {
+      final api = ref.read(apiProvider);
+      final s = await api.activationSummary(widget.plan.id);
+      if (!mounted) return;
+      final detalle = s.canales.entries
+          .map((e) => '• ${canales[e.key] ?? e.key}: ${s.moneda} ${e.value.toStringAsFixed(2)}')
+          .join('\n');
+      final ok = await _confirm(
+        context,
+        'Las campañas empezarán a mostrarse y Meta cobrará a tu cuenta publicitaria.\n\n'
+        'Se gastarán hasta ${s.moneda} ${s.gastoMaximo.toStringAsFixed(2)} '
+        'en ${s.dias} día(s):\n$detalle\n\nPuedes pausarlas en cualquier momento.',
+        ok: 'Activar y gastar',
+      );
+      if (!ok) return;
+      await api.activate(widget.plan.id, monto: s.gastoMaximo);
+      ref.invalidate(metaStatusProvider(widget.plan.id));
+      if (mounted) showInfo(context, 'Activación en proceso…');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _launching = false);
+    }
+  }
+
+  Future<void> _pause() async {
+    setState(() => _launching = true);
+    try {
+      await ref.read(apiProvider).pause(widget.plan.id);
+      ref.invalidate(metaStatusProvider(widget.plan.id));
+      if (mounted) showInfo(context, 'Pausando campañas…');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _launching = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.plan;
     final t = Theme.of(context).textTheme;
-    final showStatus = p.estado == 'LANZADO' || p.lanzable;
+    const enMeta = {'LANZADO', 'ACTIVO', 'PAUSADO'};
+    final showStatus = enMeta.contains(p.estado) || p.lanzable;
     final status = showStatus ? ref.watch(metaStatusProvider(p.id)) : null;
     final st = status?.value;
     WidgetsBinding.instance.addPostFrameCallback((_) => _ensurePolling(st?.enCurso ?? false));
@@ -585,6 +626,32 @@ class _MetaCardState extends ConsumerState<_MetaCard> {
                 icon: const Icon(Icons.send),
                 label: Text(_launching ? 'Enviando…' : 'Lanzar a Meta (en pausa)'),
               ),
+            ],
+            if (st?.cambioError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  st!.cambioError!,
+                  style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (st != null && !st.enCurso && st.campanas.isNotEmpty) ...[
+              if (p.estado == 'LANZADO' || p.estado == 'PAUSADO') ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _launching ? null : _activate,
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Activar campañas'),
+                ),
+              ],
+              if (p.estado == 'ACTIVO') ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _launching ? null : _pause,
+                  icon: const Icon(Icons.pause),
+                  label: const Text('Pausar campañas'),
+                ),
+              ],
             ],
           ],
         ),

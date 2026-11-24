@@ -13,7 +13,11 @@ from app.main import create_app
 from app.modules.agent.deps import get_agent_repository
 from app.modules.ai.router import get_ai_repository, get_llm
 from app.modules.creatives.router import get_creative_repository, get_meta_images
-from app.modules.meta.router import get_event_dispatcher, get_event_repository
+from app.modules.meta.router import (
+    get_event_dispatcher,
+    get_event_repository,
+    get_meta_campaign_repository,
+)
 from app.modules.organizations.deps import get_org_repository
 from app.modules.plans.router import get_plan_repository
 from tests.fakes import (
@@ -23,6 +27,7 @@ from tests.fakes import (
     FakeDispatcher,
     FakeEventRepository,
     FakeLlm,
+    FakeMetaCampaignRepository,
     FakeMetaImages,
     FakeOrganizationRepository,
     FakePlanRepository,
@@ -92,6 +97,11 @@ def plan_repo() -> FakePlanRepository:
 
 
 @pytest.fixture
+def meta_repo() -> FakeMetaCampaignRepository:
+    return FakeMetaCampaignRepository()
+
+
+@pytest.fixture
 def event_repo() -> FakeEventRepository:
     return FakeEventRepository()
 
@@ -139,6 +149,7 @@ def app(
     agent_repo,
     creative_repo,
     meta_images,
+    meta_repo,
 ):
     application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
@@ -153,6 +164,7 @@ def app(
     application.dependency_overrides[get_agent_repository] = lambda: agent_repo
     application.dependency_overrides[get_creative_repository] = lambda: creative_repo
     application.dependency_overrides[get_meta_images] = lambda: meta_images
+    application.dependency_overrides[get_meta_campaign_repository] = lambda: meta_repo
     return application
 
 

@@ -192,6 +192,23 @@ class AdaptadsApi {
   Future<void> launch(String planId) =>
       _call(() => _dio.post('/api/v1/planes/$planId/lanzar'), (_) {});
 
+  Future<ActivationSummary> activationSummary(String planId) => _call(
+    () => _dio.get<dynamic>('/api/v1/planes/$planId/activacion'),
+    (d) => ActivationSummary.fromJson(_m(d)),
+  );
+
+  /// Activa en Meta (gasto real). `monto` debe ser el gasto máximo que el usuario confirmó.
+  Future<void> activate(String planId, {required double monto}) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/planes/$planId/activar',
+      data: {'confirmar_monto': monto.toStringAsFixed(2)},
+    ),
+    (_) {},
+  );
+
+  Future<void> pause(String planId) =>
+      _call(() => _dio.post<dynamic>('/api/v1/planes/$planId/pausar'), (_) {});
+
   // ---- Anuncios: foto, destino y vista previa ----
   Future<CreativesPreview> creatives(String planId) => _call(
     () => _dio.get<dynamic>('/api/v1/planes/$planId/creativos'),

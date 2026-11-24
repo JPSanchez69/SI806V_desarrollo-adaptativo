@@ -1,8 +1,9 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -14,12 +15,15 @@ from app.modules.creatives.repository import CreativeRepository
 from app.modules.creatives.router import get_creative_repository
 from app.modules.meta.launch import LaunchService
 from app.modules.meta.repository import MetaCampaignRepository, SqlMetaCampaignRepository
+from app.modules.meta.status import ACTIVAR, PAUSAR, CampaignStatusService
 from app.modules.organizations.deps import OrgContext, get_org_context, get_writable_org_context
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.router import get_plan_repository
 from app.shared.events import (
     CAMPAIGN_LAUNCH_REQUESTED,
+    CAMPAIGN_STATUS_REQUESTED,
     CloudTasksDispatcher,
+    DomainEvent,
     EventDispatcher,
     EventRepository,
     NullDispatcher,
@@ -68,6 +72,7 @@ class LaunchStatusOut(BaseModel):
 class MetaStatusOut(BaseModel):
     plan_estado: str
     lanzamiento: LaunchStatusOut | None
+    cambio_estado: LaunchStatusOut | None = None  # último activar/pausar
     campanas: list[MetaCampaignOut]
 
 
@@ -101,6 +106,83 @@ async def launch_plan(
     )
 
 
+class GastoCanalOut(BaseModel):
+    tipo_canal: str
+    gasto_maximo: Decimal
+
+
+class ActivacionResumenOut(BaseModel):
+    plan_estado: str
+    moneda: str
+    dias: int
+    gasto_maximo: Decimal
+    canales: list[GastoCanalOut]
+
+
+class ActivarIn(BaseModel):
+    confirmar_monto: Decimal = Field(
+        ..., gt=0, description="Debe coincidir con el gasto máximo de GET /activacion"
+    )
+
+
+def _status_service(
+    plans: PlanRepository = Depends(get_plan_repository),
+    metas: MetaCampaignRepository = Depends(get_meta_campaign_repository),
+    events: EventRepository = Depends(get_event_repository),
+    dispatcher: EventDispatcher = Depends(get_event_dispatcher),
+    settings: Settings = Depends(get_settings),
+) -> CampaignStatusService:
+    return CampaignStatusService(plans, metas, events, dispatcher, settings)
+
+
+@router.get(
+    "/{plan_id}/activacion",
+    response_model=ActivacionResumenOut,
+    summary="Gasto máximo que se confirmará al activar (por canal y total)",
+)
+async def activation_summary(
+    plan_id: UUID,
+    ctx: OrgContext = Depends(get_org_context),
+    svc: CampaignStatusService = Depends(_status_service),
+) -> ActivacionResumenOut:
+    return ActivacionResumenOut(**await svc.resumen(ctx, plan_id))
+
+
+@router.post(
+    "/{plan_id}/activar",
+    response_model=LaunchOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Activar las campañas en Meta (gasta dinero real) — requiere confirmar el monto",
+    responses={
+        409: {"description": "Plan no lanzado o cambio en curso"},
+        422: {"description": "Monto no confirmado o sin anuncios"},
+    },
+)
+async def activate_plan(
+    plan_id: UUID,
+    body: ActivarIn,
+    ctx: OrgContext = Depends(get_writable_org_context),
+    svc: CampaignStatusService = Depends(_status_service),
+) -> LaunchOut:
+    ev = await svc.request(ctx, plan_id, ACTIVAR, body.confirmar_monto)
+    return LaunchOut(evento_id=ev.id, estado=ev.status, mensaje="Activación en proceso")
+
+
+@router.post(
+    "/{plan_id}/pausar",
+    response_model=LaunchOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Pausar las campañas en Meta",
+)
+async def pause_plan(
+    plan_id: UUID,
+    ctx: OrgContext = Depends(get_writable_org_context),
+    svc: CampaignStatusService = Depends(_status_service),
+) -> LaunchOut:
+    ev = await svc.request(ctx, plan_id, PAUSAR)
+    return LaunchOut(evento_id=ev.id, estado=ev.status, mensaje="Pausa en proceso")
+
+
 @router.get(
     "/{plan_id}/meta",
     response_model=MetaStatusOut,
@@ -117,14 +199,18 @@ async def meta_status(
     if plan is None:
         raise NotFoundError()
     tipo = {c.id: c.tipo_canal for c in plan.channels}
-    ev = await events.latest(plan.id, CAMPAIGN_LAUNCH_REQUESTED)
-    return MetaStatusOut(
-        plan_estado=plan.estado,
-        lanzamiento=LaunchStatusOut(
+
+    def _st(ev: DomainEvent | None) -> LaunchStatusOut | None:
+        if ev is None:
+            return None
+        return LaunchStatusOut(
             estado=ev.status, intentos=ev.attempts, error=ev.last_error, creado=ev.created_at
         )
-        if ev
-        else None,
+
+    return MetaStatusOut(
+        plan_estado=plan.estado,
+        lanzamiento=_st(await events.latest(plan.id, CAMPAIGN_LAUNCH_REQUESTED)),
+        cambio_estado=_st(await events.latest(plan.id, CAMPAIGN_STATUS_REQUESTED)),
         campanas=[
             MetaCampaignOut(
                 tipo_canal=tipo.get(r.channel_id, "?"),
