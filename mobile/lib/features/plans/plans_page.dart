@@ -75,6 +75,11 @@ class _PlansScaffold extends ConsumerWidget {
             onPressed: () => _openDemo(context, ref),
           ),
           IconButton(
+            tooltip: 'Mi negocio (WhatsApp Business)',
+            icon: const Icon(Icons.storefront_outlined),
+            onPressed: () => context.push('/negocio'),
+          ),
+          IconButton(
             tooltip: 'Uso y consumo',
             icon: const Icon(Icons.insights_outlined),
             onPressed: () => context.push('/uso'),

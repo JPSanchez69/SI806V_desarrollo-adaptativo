@@ -29,8 +29,26 @@ class MetaApiError(Exception):
         self.transient = transient
 
     def describe(self) -> str:
-        detail = self.user_msg or str(self)
+        detail = AYUDA_META.get(self.subcode or 0) or self.user_msg or str(self)
         return f"Meta {self.code}/{self.subcode}: {detail}"
+
+
+# Errores de Meta frecuentes → qué debe hacer el usuario (en lugar del texto técnico).
+AYUDA_META: dict[int, str] = {
+    2446885: (
+        "El número de WhatsApp conectado a tu página de Facebook es una cuenta personal. "
+        "Instala WhatsApp Business con ese número y conéctalo a la página (Configuración de la "
+        "página → WhatsApp). Luego vuelve a lanzar: solo se crearán los anuncios que faltan."
+    ),
+    1885183: (
+        "La app de Meta está en modo desarrollo. Publícala (Publicar → Go live) para poder "
+        "crear anuncios."
+    ),
+    2446307: (
+        "Meta exige un tope de gasto mínimo por campaña; el gasto sigue limitado por el "
+        "presupuesto del conjunto de anuncios y su fecha de fin."
+    ),
+}
 
 
 class MetaAdsPort(Protocol):

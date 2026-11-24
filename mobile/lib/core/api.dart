@@ -154,6 +154,21 @@ class AdaptadsApi {
     (d) => Organization.fromJson(_m(d)),
   );
 
+  /// Editar datos del negocio (incluye el número de WhatsApp Business).
+  Future<Organization> updateOrganization(Organization o, {String? whatsapp}) => _call(
+    () => _dio.put<dynamic>(
+      '/api/v1/organizaciones/${o.id}',
+      data: {
+        'nombre': o.nombre,
+        'industria': o.industria ?? 'generica',
+        'moneda': o.moneda,
+        'zona_horaria': o.zonaHoraria,
+        'whatsapp': whatsapp,
+      },
+    ),
+    (d) => Organization.fromJson(_m(d)),
+  );
+
   // ---- Planes ----
   Future<List<Plan>> plans() => _call(
     () => _dio.get('/api/v1/planes', queryParameters: {'size': 100}),

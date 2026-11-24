@@ -29,6 +29,8 @@ class Organization {
     required this.industria,
     required this.moneda,
     required this.rol,
+    this.zonaHoraria = 'America/Lima',
+    this.whatsapp,
   });
 
   factory Organization.fromJson(Map<String, dynamic> j) => Organization(
@@ -37,6 +39,8 @@ class Organization {
     industria: j['industria'] as String?,
     moneda: j['moneda'] as String,
     rol: j['rol'] as String,
+    zonaHoraria: (j['zona_horaria'] as String?) ?? 'America/Lima',
+    whatsapp: j['whatsapp'] as String?,
   );
 
   final String id;
@@ -44,6 +48,10 @@ class Organization {
   final String? industria;
   final String moneda;
   final String rol;
+  final String zonaHoraria;
+  final String? whatsapp;
+
+  bool get puedeEditar => rol == 'OWNER' || rol == 'EDITOR';
 }
 
 class Me {

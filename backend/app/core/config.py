@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     meta_ad_account_id: str = ""
     meta_page_id: str = ""
     meta_country: str = "PE"
+    # Correo de contacto que muestran /privacidad y /eliminacion-de-datos (lo define el equipo).
+    legal_contact_email: str = ""
     meta_validate_only: bool = False  # true: Meta valida pero no crea nada
 
     # IA generativa: Gemini en Vertex AI (ADR-009). Los modelos vigentes solo están

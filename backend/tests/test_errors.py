@@ -100,3 +100,19 @@ def test_falla_de_infraestructura_devuelve_503(app):
             assert res.status_code == 503
             assert res.json()["error"] == "SERVICE_UNAVAILABLE"
             assert res.headers["retry-after"] == "2"
+
+
+def test_error_whatsapp_personal_explica_que_hacer():
+    from app.modules.meta.graph import MetaApiError
+
+    e = MetaApiError("Invalid parameter", code=100, subcode=2446885, user_msg="texto técnico")
+    assert "WhatsApp Business" in e.describe()
+    assert "texto técnico" not in e.describe()
+
+
+def test_paginas_legales_publicas(client):
+    for path in ("/privacidad", "/eliminacion-de-datos"):
+        r = client.get(path)
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/html")
+        assert "AdaptAds" in r.text
