@@ -40,6 +40,7 @@ class CloudflareTurnstile:
 
     async def verify(self, token: str, ip: str | None) -> bool:
         if not token:
+            log.warning("Turnstile: el formulario llegó sin token")
             return False
         data = {"secret": self._secret, "response": token}
         if ip:
@@ -47,10 +48,23 @@ class CloudflareTurnstile:
         try:
             async with httpx.AsyncClient(timeout=10) as c:
                 res = await c.post(self.URL, data=data)
-            return bool(res.json().get("success"))
+            body = res.json()
         except (httpx.HTTPError, ValueError):
-            log.warning("no se pudo verificar Turnstile")
+            log.warning("Turnstile: no se pudo contactar a Cloudflare")
             return False
+        if not body.get("success"):
+            log.warning(
+                "Turnstile rechazó el token: %s (hostname=%s)",
+                body.get("error-codes"),
+                body.get("hostname"),
+            )
+        return bool(body.get("success"))
+
+
+def _frase(texto: str) -> str:
+    """Primera letra en mayúscula ("vendemos tortas" → "Vendemos tortas")."""
+    t = (texto or "").strip()
+    return t[:1].upper() + t[1:]
 
 
 def intent_key(oferta: str, objetivo_plan: str) -> str:
@@ -103,11 +117,15 @@ class LandingService:
             if perfil.profile.diferenciadores:
                 puntos.append(perfil.profile.diferenciadores)
         puntos += [t for t in textos[1:4] if t not in puntos]
+        # Sin propuesta del agente: describir el negocio, nunca el nombre interno del plan.
+        descripcion = plan.descripcion_negocio or (
+            perfil.profile.descripcion if perfil and perfil.profile.descripcion else None
+        )
         api = self._s.public_api_url.rstrip("/")
         return {
             "negocio": ctx.organization.name,
-            "titular": (fb.get("titular") or plan.nombre)[:80],
-            "texto": (textos[0] if textos else plan.descripcion_negocio or plan.nombre)[:240],
+            "titular": _frase(fb.get("titular") or descripcion or ctx.organization.name)[:80],
+            "texto": _frase(textos[0] if textos else descripcion or ctx.organization.name)[:240],
             "puntos": puntos[:3],
             "imagen_url": (c.image_public_url or c.image_url) if c else None,
             "whatsapp_url": whatsapp_link(ctx.organization.whatsapp_number),
@@ -201,11 +219,12 @@ class LeadService:
         nombre = (form.get("nombre") or "").strip()[:120]
         telefono = "".join(ch for ch in (form.get("telefono") or "") if ch.isdigit() or ch == "+")
         if not nombre or not 6 <= len(telefono) <= 20:
-            return f"{landing.url}?error=datos"
+            log.info("lead rechazado en %s: datos incompletos", slug)
+            return f"{landing.url}?error=datos#formulario"
         if self._ts is not None and not await self._ts.verify(
             form.get("cf-turnstile-response", ""), ip
         ):
-            return f"{landing.url}?error=captcha"
+            return f"{landing.url}?error=captcha#formulario"
         plan_id = None
         campaign = (form.get("utm_campaign") or "").strip()
         try:

@@ -52,12 +52,15 @@ label{display:block;font-weight:600;margin:10px 0 4px}
 input,textarea{width:100%;padding:12px;border:1px solid #cac4d0;border-radius:10px;font:inherit}
 .ok{background:#e7f6ec;border-radius:12px;padding:14px;font-weight:600;margin-top:16px;display:none}
 .ok:target,.ok.show{display:block}
+.err{background:#fde7e9;color:#8c1d18;border-radius:12px;padding:14px;font-weight:600;
+margin-top:12px;display:none}.err.show{display:block}
+.btn:disabled{opacity:.55;cursor:wait}
 footer{max-width:640px;margin:0 auto;padding:16px;color:#79747e;font-size:.8rem}
 footer a{color:inherit}
 @media (prefers-color-scheme:dark){body{background:#141218;color:#e6e0e9}.lead{color:#cac4d0}
 li,form{background:#1d1b20;box-shadow:none}
 input,textarea{background:#141218;color:#e6e0e9;border-color:#49454f}
-header{color:#cfbcff}.ok{background:#1b3a26}}
+header{color:#cfbcff}.ok{background:#1b3a26}.err{background:#4a1d1d;color:#ffd9d6}}
 """
 
 _UTM_JS = """
@@ -66,6 +69,10 @@ _UTM_JS = """
 ["utm_source","utm_campaign","utm_content"].forEach(function(k){
 var e=document.querySelector('input[name="'+k+'"]');if(e&&q.get(k))e.value=q.get(k).slice(0,80);});
 if(q.get("gracias")==="1"){var o=document.getElementById("gracias");if(o)o.className="ok show";}
+var msgs={captcha:"No pudimos verificar que eres una persona. Espera a que aparezca el visto "+
+"bueno de Cloudflare y vuelve a enviar.",datos:"Revisa tu nombre y tu número de celular."};
+var er=q.get("error");if(er&&msgs[er]){var x=document.getElementById("error");
+if(x){x.textContent=msgs[er];x.className="err show";}}
 var w=document.getElementById("wa");if(w&&q.get("utm_content")){w.href+= "?text="+
 encodeURIComponent("Hola, vi su anuncio ("+q.get("utm_content").slice(0,20)+")");}})();
 </script>
@@ -93,14 +100,21 @@ def render_landing(c: dict[str, Any]) -> str:
     if c.get("formulario") and c.get("form_action"):
         ts = c.get("turnstile_site_key")
         widget = (
-            f'<div class="cf-turnstile" data-sitekey="{e(ts)}" data-language="es"></div>'
+            f'<div class="cf-turnstile" data-sitekey="{e(ts)}" data-language="es" '
+            'data-callback="adaptadsOk" data-expired-callback="adaptadsEspera" '
+            'data-error-callback="adaptadsEspera"></div>'
+            "<script>function adaptadsOk(){var b=document.getElementById('enviar');"
+            "if(b){b.disabled=false;b.textContent='Quiero que me contacten';}}"
+            "function adaptadsEspera(){var b=document.getElementById('enviar');"
+            "if(b){b.disabled=true;b.textContent='Verificando…';}}</script>"
             '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer>'
             "</script>"
             if ts
             else ""
         )
+        boton = " disabled>Verificando…" if ts else ">Quiero que me contacten"
         form = f"""
-<form method="post" action="{e(c["form_action"])}">
+<form id="formulario" method="post" action="{e(c["form_action"])}">
   <strong>Déjanos tus datos y te contactamos</strong>
   <label for="n">Nombre</label><input id="n" name="nombre" required maxlength="120"
     autocomplete="name">
@@ -111,7 +125,8 @@ def render_landing(c: dict[str, Any]) -> str:
   <input type="hidden" name="utm_source"><input type="hidden" name="utm_campaign">
   <input type="hidden" name="utm_content">
   {widget}
-  <button class="btn alt" type="submit">Quiero que me contacten</button>
+  <button id="enviar" class="btn alt" type="submit"{boton}</button>
+  <div id="error" class="err" role="alert"></div>
 </form>
 <div id="gracias" class="ok">¡Gracias! Te contactaremos pronto.</div>"""
     ubic = f"<p>📍 {e(c['ubicacion'])}</p>" if c.get("ubicacion") else ""

@@ -164,6 +164,12 @@ async def submit_lead(
     if _lead_limiter.check(f"{_ip(request)}:{slug}") is not None:
         raise RateLimitError("Demasiados envíos; inténtalo en un minuto")
     raw = await request.form()
-    form = {k: str(v)[:600] for k, v in raw.items() if isinstance(v, str)}
+    # El token de Turnstile mide más de 1.000 caracteres: no se recorta (antes se truncaba
+    # a 600 y Cloudflare lo rechazaba siempre). Los demás campos se limitan en el servicio.
+    form = {
+        k: v[:4096] if k == "cf-turnstile-response" else v[:600]
+        for k, v in raw.items()
+        if isinstance(v, str)
+    }
     destino = await LeadService(landings, plans, turnstile).submit(slug, form, _ip(request))
     return RedirectResponse(destino, status_code=303)
