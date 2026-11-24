@@ -19,9 +19,11 @@ from app.modules.meta.graph import MetaAdsPort, MetaGraphClient
 from app.modules.meta.launch import LaunchCampaignHandler
 from app.modules.meta.repository import SqlMetaCampaignRepository
 from app.modules.meta.router import get_event_dispatcher
+from app.modules.meta.status import CampaignStatusHandler
 from app.modules.plans.repository import SqlPlanRepository
 from app.shared.events import (
     CAMPAIGN_LAUNCH_REQUESTED,
+    CAMPAIGN_STATUS_REQUESTED,
     MAX_ATTEMPTS,
     EventDispatcher,
     SqlEventRepository,
@@ -72,6 +74,19 @@ async def process_event(
         try:
             outcome = await handler.handle(event)
             errors, transient = outcome.errors, outcome.transient
+        except Exception as exc:  # noqa: BLE001
+            log.exception("fallo procesando %s", event.id)
+            await session.rollback()
+            errors, transient = [f"{type(exc).__name__}: {exc}"], True
+    elif event.type == CAMPAIGN_STATUS_REQUESTED:
+        status_handler = CampaignStatusHandler(
+            SqlPlanRepository(session), SqlMetaCampaignRepository(session), ads
+        )
+        try:
+            res = await status_handler.handle(event)
+            errors, transient = res.errors, res.transient
+            for w in res.warnings:
+                log.warning("evento %s: %s", event.id, w)
         except Exception as exc:  # noqa: BLE001
             log.exception("fallo procesando %s", event.id)
             await session.rollback()
