@@ -90,6 +90,8 @@ class LaunchService:
         plan = await self._plans.get(ctx.org_id, plan_id)
         if plan is None:
             raise NotFoundError()
+        if plan.es_demo:
+            raise InvalidStateError("La campaña de demostración es simulada: no se publica en Meta")
         if not plan.channels:
             raise BusinessRuleError("NO_CHANNELS", "El plan no tiene canales configurados")
         if plan.estado not in LAUNCHABLE_STATES:

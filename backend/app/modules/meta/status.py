@@ -79,7 +79,7 @@ class CampaignStatusService:
         plan = await self._plans.get(ctx.org_id, plan_id)
         if plan is None:
             raise NotFoundError()
-        if getattr(plan, "es_demo", False):
+        if plan.es_demo:
             raise InvalidStateError("La campaña de demostración es simulada: no se publica")
         rows = _con_anuncios(await self._metas.list_for_plan(plan.id))
         if not rows:

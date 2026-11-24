@@ -14,6 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
+from app.modules.adaptive.repository import SqlAdaptiveRepository
+from app.modules.adaptive.service import AdaptiveService
+from app.modules.agent.repository import SqlAgentRepository
 from app.modules.ai.repository import SqlAiRepository
 from app.modules.meta.graph import MetaAdsPort, MetaGraphClient
 from app.modules.meta.launch import LaunchCampaignHandler
@@ -122,6 +125,23 @@ async def dispatch_pending(
             sent += 1
     await events.commit()
     return {"reencolados": sent}
+
+
+@router.post("/cron/sync-insights")
+async def sync_insights(
+    session: AsyncSession = Depends(get_session),
+    ads: MetaAdsPort = Depends(get_meta_ads),
+) -> dict[str, int]:
+    """Cada hora (Cloud Scheduler): métricas reales de Meta y, una vez al día, el ciclo
+    adaptativo (pausar variantes, mover presupuesto, predecir; memoria al terminar)."""
+    svc = AdaptiveService(
+        SqlPlanRepository(session),
+        SqlMetaCampaignRepository(session),
+        SqlAdaptiveRepository(session),
+        ads,  # type: ignore[arg-type]  # MetaGraphClient implementa ambos puertos
+        SqlAgentRepository(session),
+    )
+    return await svc.sync_all()
 
 
 @router.post("/cron/keepalive")

@@ -55,6 +55,7 @@ if [[ "$PHASE" == "post" ]]; then
   echo "==> Cloud Scheduler (capa gratuita: 3 jobs)"
   upsert_job adaptads-dispatch-pending "*/5 * * * *" /internal/cron/dispatch-pending
   upsert_job adaptads-keepalive "0 8 * * *" /internal/cron/keepalive
+  upsert_job adaptads-sync-insights "20 * * * *" /internal/cron/sync-insights
   echo "OK fase post"
   exit 0
 fi
