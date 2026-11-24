@@ -7,11 +7,20 @@ variante de texto se convertirá en un anuncio (A/B) al lanzar.
 import re
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
+
+import httpx
 
 from app.core.config import Settings
-from app.core.errors import BusinessRuleError, NotFoundError, ValidationAppError
-from app.modules.ai.repository import AiRepository
+from app.core.errors import (
+    BusinessRuleError,
+    NotFoundError,
+    ServiceUnavailableError,
+    UpstreamError,
+    ValidationAppError,
+)
+from app.modules.ai.repository import AiRepository, AiUsage
+from app.modules.creatives.ai_images import ImageGenError, ImageGenPort, generar_con_autocritica
 from app.modules.creatives.repository import CreativeRepository, PlanCreative
 from app.modules.landings.storage import LandingPublisherPort, StorageError
 from app.modules.meta.graph import MetaImagePort
@@ -19,6 +28,7 @@ from app.modules.organizations.deps import OrgContext
 from app.modules.plans.repository import PlanRepository
 
 MAX_BYTES = 8 * 1024 * 1024
+FEATURE_IMAGEN = "IMAGEN_IA"
 TIPOS_IMAGEN = {"image/jpeg": "jpg", "image/png": "png"}
 
 
@@ -65,6 +75,7 @@ class CreativeService:
         images: MetaImagePort | None,
         settings: Settings,
         publisher: "LandingPublisherPort | None" = None,
+        image_gen: ImageGenPort | None = None,
     ) -> None:
         self._plans = plans
         self._creatives = creatives
@@ -72,6 +83,7 @@ class CreativeService:
         self._images = images
         self._s = settings
         self._pub = publisher  # copia pública de la foto en R2 (para las landings)
+        self._gen = image_gen  # imágenes generadas con IA (si el crédito cubre Vertex)
 
     async def _get(self, ctx: OrgContext, plan_id: UUID) -> PlanCreative:
         if await self._plans.get(ctx.org_id, plan_id) is None:
@@ -161,4 +173,112 @@ class CreativeService:
             "anuncios": [a.__dict__ for a in anuncios],
             "listo": not faltan,
             "faltan": faltan,
+            "ia_disponible": self._ia_disponible(),
+            "ia_candidatas": [{k: v for k, v in x.items() if k != "mime"} for x in c.ia_candidatas],
+        }
+
+    # ---- Imágenes generadas con IA ----
+
+    def _ia_disponible(self) -> bool:
+        return bool(
+            self._s.ai_images_enabled
+            and self._gen is not None
+            and self._pub is not None
+            and self._s.landing_base_url
+        )
+
+    async def generate_ai(self, ctx: OrgContext, plan_id: UUID) -> None:
+        """Genera una candidata (con autocrítica) a partir de la intención de la campaña."""
+        if not self._ia_disponible():
+            raise ServiceUnavailableError(
+                "La generación de imágenes con IA no está activa. Sube una foto del negocio."
+            )
+        plan = await self._plans.get(ctx.org_id, plan_id)
+        if plan is None:
+            raise NotFoundError()
+        usadas = await self._ai.feature_count(plan_id, FEATURE_IMAGEN)
+        if usadas >= self._s.ai_images_per_plan:
+            raise BusinessRuleError(
+                "AI_IMAGE_LIMIT",
+                f"Ya se generaron {usadas} imágenes para este plan; elige una o sube una foto",
+            )
+        if await self._ai.feature_spend_usd(FEATURE_IMAGEN) >= self._s.ai_images_budget_usd:
+            raise BusinessRuleError(
+                "AI_IMAGE_BUDGET",
+                "Se alcanzó el tope de gasto en imágenes con IA; sube una foto del negocio",
+            )
+        c = await self._get(ctx, plan_id)
+        ctx_img = await self._contexto_imagen(ctx, plan)
+        usage = AiUsage(
+            organization_id=ctx.org_id,
+            user_id=ctx.user_id,
+            plan_id=plan_id,
+            feature=FEATURE_IMAGEN,
+            model=self._s.ai_image_model,
+            status="OK",
+        )
+        try:
+            img = await generar_con_autocritica(self._gen, self._s, ctx_img)  # type: ignore[arg-type]
+        except ImageGenError as exc:
+            usage.status, usage.error = "ERROR", str(exc)[:500]
+            await self._ai.add_usage(usage)
+            await self._ai.commit()
+            raise UpstreamError("vertex", "No se pudo generar la imagen; intenta de nuevo") from exc
+        usage.llm_calls = img.intentos * 2
+        usage.cost_usd = img.costo_usd
+        usage.latency_ms = img.latencia_ms
+        await self._ai.add_usage(usage)
+        ext = "png" if img.mime == "image/png" else "jpg"
+        nombre = f"{uuid4().hex}.{ext}"
+        await self._pub.put(f"img/{nombre}", img.data, img.mime)  # type: ignore[union-attr]
+        c.ia_candidatas = [
+            *c.ia_candidatas,
+            {
+                "id": nombre.split(".")[0],
+                "url": f"{self._s.landing_base_url.rstrip('/')}/img/{nombre}",
+                "mime": img.mime,
+                "puntaje": img.puntaje,
+                "problemas": img.problemas,
+                "intentos": img.intentos,
+            },
+        ]
+        await self._creatives.save(c)
+        await self._creatives.commit()
+        await self._ai.commit()
+
+    async def use_ai(self, ctx: OrgContext, plan_id: UUID, cand_id: str) -> None:
+        """Usa una candidata como foto de los anuncios: se sube a la biblioteca de Meta."""
+        c = await self._get(ctx, plan_id)
+        cand = next((x for x in c.ia_candidatas if x.get("id") == cand_id), None)
+        if cand is None:
+            raise NotFoundError("Esa imagen no existe")
+        try:
+            async with httpx.AsyncClient(timeout=30) as http:
+                res = await http.get(cand["url"])
+                res.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise UpstreamError("r2", "No se pudo leer la imagen generada") from exc
+        await self.upload_image(
+            ctx, plan_id, f"ia-{cand_id}.jpg", cand.get("mime") or "image/jpeg", res.content
+        )
+
+    async def _contexto_imagen(self, ctx: OrgContext, plan: Any) -> dict[str, Any]:
+        prop = await self._ai.latest_applied(ctx.org_id, plan.id) or await self._ai.latest_proposal(
+            ctx.org_id, plan.id
+        )
+        out = prop.output if prop else {}
+        canales = out.get("canales") or []
+        textos = [t for x in canales for t in (x.get("textos") or [])]
+        pub = out.get("publico") or {}
+        publico = None
+        if pub:
+            lugares = ", ".join((pub.get("ubicaciones") or [])[:3])
+            publico = f"{pub.get('edad_min')}–{pub.get('edad_max')} años, {lugares}".strip(", ")
+        return {
+            "rubro": ctx.organization.industry_code,
+            "ciudad": ((pub.get("ubicaciones") or [None])[0]) if pub else None,
+            "oferta": plan.descripcion_negocio or plan.nombre,
+            "objetivo": plan.objetivo,
+            "publico": publico,
+            "mensaje": textos[0] if textos else None,
         }

@@ -42,6 +42,32 @@ class _AdsCardState extends ConsumerState<AdsCard> {
     }
   }
 
+  Future<void> _generar() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).generateAdImage(widget.plan.id);
+      ref.invalidate(creativesProvider(widget.plan.id));
+      if (mounted) showInfo(context, 'Imagen generada y revisada por el agente.');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _usar(String id) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).useAdImage(widget.plan.id, id);
+      ref.invalidate(creativesProvider(widget.plan.id));
+      if (mounted) showInfo(context, 'Imagen elegida para tus anuncios.');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _destino(String tipo) async {
     if (tipo == 'LANDING') {
       setState(() => _busy = true);
@@ -184,6 +210,12 @@ class _AdsCardState extends ConsumerState<AdsCard> {
                     icon: const Icon(Icons.collections_outlined),
                     label: const Text('Galería'),
                   ),
+                  if (c.iaDisponible)
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _generar,
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Generar con IA'),
+                    ),
                   PopupMenuButton<String>(
                     onSelected: _destino,
                     itemBuilder: (_) => const [
@@ -210,6 +242,46 @@ class _AdsCardState extends ConsumerState<AdsCard> {
                   ),
                 ],
               ),
+              if (c.iaCandidatas.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('Imágenes generadas con IA', style: t.titleSmall),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 150,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: c.iaCandidatas.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final x = c.iaCandidatas[i];
+                      return SizedBox(
+                        width: 112,
+                        child: Column(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(
+                                x.url,
+                                width: 112,
+                                height: 100,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _busy ? null : () => _usar(x.id),
+                              child: Text(
+                                x.puntaje == null
+                                    ? 'Usar esta'
+                                    : 'Usar (${x.puntaje!.toStringAsFixed(0)}/10)',
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
               if (_busy)
                 const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
             ],

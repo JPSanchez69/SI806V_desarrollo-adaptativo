@@ -13,7 +13,11 @@ from app.main import create_app
 from app.modules.adaptive.router import get_adaptive_repository
 from app.modules.agent.deps import get_agent_repository
 from app.modules.ai.router import get_ai_repository, get_llm
-from app.modules.creatives.router import get_creative_repository, get_meta_images
+from app.modules.creatives.router import (
+    get_creative_repository,
+    get_image_gen,
+    get_meta_images,
+)
 from app.modules.landings.router import get_landing_repository, get_turnstile
 from app.modules.landings.storage import get_landing_publisher
 from app.modules.meta.router import (
@@ -30,6 +34,7 @@ from tests.fakes import (
     FakeCreativeRepository,
     FakeDispatcher,
     FakeEventRepository,
+    FakeImageGen,
     FakeLandingRepository,
     FakeLlm,
     FakeMetaCampaignRepository,
@@ -111,6 +116,11 @@ def plan_repo() -> FakePlanRepository:
 
 
 @pytest.fixture
+def image_gen() -> FakeImageGen:
+    return FakeImageGen()
+
+
+@pytest.fixture
 def landing_repo() -> FakeLandingRepository:
     return FakeLandingRepository()
 
@@ -188,6 +198,7 @@ def app(
     landing_repo,
     publisher,
     turnstile,
+    image_gen,
 ):
     application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
@@ -207,6 +218,7 @@ def app(
     application.dependency_overrides[get_landing_repository] = lambda: landing_repo
     application.dependency_overrides[get_landing_publisher] = lambda: publisher
     application.dependency_overrides[get_turnstile] = lambda: turnstile
+    application.dependency_overrides[get_image_gen] = lambda: image_gen
     return application
 
 

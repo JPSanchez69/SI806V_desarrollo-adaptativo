@@ -194,6 +194,8 @@ class CreativesPreview {
     required this.pagina,
     this.imagenUrl,
     this.destinoUrl,
+    this.iaDisponible = false,
+    this.iaCandidatas = const [],
   });
 
   factory CreativesPreview.fromJson(Map<String, dynamic> j) => CreativesPreview(
@@ -207,6 +209,10 @@ class CreativesPreview {
         .toList(),
     listo: j['listo'] as bool? ?? false,
     faltan: ((j['faltan'] as List?) ?? const []).cast<String>(),
+    iaDisponible: j['ia_disponible'] as bool? ?? false,
+    iaCandidatas: ((j['ia_candidatas'] as List?) ?? const [])
+        .map((x) => AiImageCandidate.fromJson(x as Map<String, dynamic>))
+        .toList(),
   );
 
   final String? imagenUrl;
@@ -217,6 +223,25 @@ class CreativesPreview {
   final List<AdVariant> anuncios;
   final bool listo;
   final List<String> faltan;
+  final bool iaDisponible;
+  final List<AiImageCandidate> iaCandidatas;
+}
+
+/// Imagen generada con IA y revisada por el crítico (0–10).
+class AiImageCandidate {
+  AiImageCandidate({required this.id, required this.url, this.puntaje, this.problemas = const []});
+
+  factory AiImageCandidate.fromJson(Map<String, dynamic> j) => AiImageCandidate(
+    id: j['id'] as String,
+    url: j['url'] as String,
+    puntaje: (j['puntaje'] as num?)?.toDouble(),
+    problemas: ((j['problemas'] as List?) ?? const []).cast<String>(),
+  );
+
+  final String id;
+  final String url;
+  final double? puntaje;
+  final List<String> problemas;
 }
 
 const ctaEtiquetas = {
