@@ -14,6 +14,7 @@ from app.modules.agent.router import router as agent_router
 from app.modules.ai.router import router as ai_router
 from app.modules.creatives.router import router as creatives_router
 from app.modules.health.router import router as health_router
+from app.modules.legal.router import router as legal_router
 from app.modules.me.router import router as me_router
 from app.modules.meta.router import router as meta_router
 from app.modules.organizations.router import router as organizations_router
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
 
     app.include_router(health_router)
+    app.include_router(legal_router)  # /privacidad y /eliminacion-de-datos (públicas)
     if settings.app_role in ("api", "all"):
         app.include_router(me_router, prefix=settings.api_prefix)
         app.include_router(organizations_router, prefix=settings.api_prefix)

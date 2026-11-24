@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/auth/login_page.dart';
+import '../features/organizations/business_settings_page.dart';
 import '../features/organizations/onboarding_page.dart';
 import '../features/plans/plan_detail_page.dart';
 import '../features/plans/plan_form_page.dart';
@@ -48,6 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/uso', builder: (_, _) => const UsagePage()),
+      GoRoute(path: '/negocio', builder: (_, _) => const BusinessSettingsPage()),
       GoRoute(
         path: '/asistente',
         builder: (_, s) => InterviewPage(planId: s.uri.queryParameters['plan']),
