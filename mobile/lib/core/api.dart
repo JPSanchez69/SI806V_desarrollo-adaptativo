@@ -336,6 +336,15 @@ class AdaptadsApi {
     (d) => AgentSessionState.fromJson(_m(d)),
   );
 
+  /// El agente crea el plan COMPLETO (propuesta aplicada y optimizado). Tarda ~20–40 s.
+  Future<PlanFromSession> createPlanFromSession(String sessionId) => _call(
+    () => _dio.post<dynamic>(
+      '/api/v1/agente/sesiones/$sessionId/crear-plan',
+      options: Options(receiveTimeout: const Duration(seconds: 120)),
+    ),
+    (d) => PlanFromSession.fromJson(_m(d)),
+  );
+
   Future<AgentSessionState> finishInterview(String sessionId) => _call(
     () => _dio.post<dynamic>('/api/v1/agente/sesiones/$sessionId/finalizar', options: _slow),
     (d) => AgentSessionState.fromJson(_m(d)),

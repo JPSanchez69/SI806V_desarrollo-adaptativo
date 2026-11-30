@@ -30,6 +30,7 @@ class AgentSession:
     asked: list[str] = field(default_factory=list)
     pending_question: dict[str, Any] | None = None
     diagnosis: dict[str, Any] | None = None
+    campana: dict[str, Any] = field(default_factory=dict)  # presupuesto, dias (asistente)
     created_by: UUID | None = None
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=utcnow)
@@ -58,6 +59,7 @@ class AgentSessionModel(Base):
     asked: Mapped[list[str]] = mapped_column(JSONB)
     pending_question: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     diagnosis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    campana: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_by: Mapped[UUID | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -85,6 +87,7 @@ def _session(m: AgentSessionModel) -> AgentSession:
         asked=list(m.asked or []),
         pending_question=m.pending_question,
         diagnosis=m.diagnosis,
+        campana=dict(m.campana or {}),
         created_by=m.created_by,
         created_at=m.created_at,
     )
@@ -137,6 +140,7 @@ class SqlAgentRepository:
                 asked=s.asked,
                 pending_question=s.pending_question,
                 diagnosis=s.diagnosis,
+                campana=dict(s.campana),
                 created_by=s.created_by,
                 created_at=s.created_at,
                 updated_at=now,
@@ -163,6 +167,7 @@ class SqlAgentRepository:
         m.pending_question = dict(s.pending_question) if s.pending_question else None
         m.diagnosis = dict(s.diagnosis) if s.diagnosis else None
         m.plan_id = s.plan_id
+        m.campana = dict(s.campana)
         m.updated_at = utcnow()
 
     async def latest_diagnosis(self, org_id: UUID) -> dict[str, Any] | None:

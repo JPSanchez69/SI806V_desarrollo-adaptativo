@@ -8,15 +8,19 @@ from pydantic import BaseModel, Field
 from app.core.config import Settings, get_settings
 from app.modules.agent.deps import get_agent_repository
 from app.modules.agent.diagnosis import Diagnostico
+from app.modules.agent.plan_creation import PlanFromSessionService
 from app.modules.agent.profile import BusinessProfile
 from app.modules.agent.repository import AgentRepository, AgentSession
 from app.modules.agent.service import InterviewService
 from app.modules.ai.llm import LlmPort
 from app.modules.ai.repository import AiRepository
-from app.modules.ai.router import get_ai_repository, get_llm
+from app.modules.ai.router import get_ai_repository, get_llm, get_proposal_service
+from app.modules.ai.service import ProposalService
 from app.modules.organizations.deps import OrgContext, get_org_context, get_writable_org_context
 from app.modules.plans.repository import PlanRepository
-from app.modules.plans.router import get_plan_repository
+from app.modules.plans.router import get_plan_repository, get_plan_service
+from app.modules.plans.schemas import PlanOut
+from app.modules.plans.service import PlanService
 
 router = APIRouter(tags=["agente"])
 
@@ -161,3 +165,38 @@ async def get_session_(
     svc: InterviewService = Depends(get_interview_service),
 ) -> SessionOut:
     return SessionOut.of(*await svc.get(ctx, session_id))
+
+
+# ---------- Crear el plan completo desde la entrevista ----------
+
+
+class PlanDesdeSesionOut(BaseModel):
+    plan: PlanOut
+    supuestos: list[str]  # valores que propuso el agente (presupuesto, fechas…)
+    pendientes: list[str]  # lo que no se pudo completar automáticamente
+    nuevo: bool
+
+
+def get_plan_from_session_service(
+    repo: AgentRepository = Depends(get_agent_repository),
+    plans: PlanService = Depends(get_plan_service),
+    proposals: ProposalService = Depends(get_proposal_service),
+) -> PlanFromSessionService:
+    return PlanFromSessionService(repo, plans, proposals)
+
+
+@router.post(
+    "/agente/sesiones/{session_id}/crear-plan",
+    response_model=PlanDesdeSesionOut,
+    summary="Crear el plan COMPLETO desde la entrevista (propuesta aplicada y optimizado)",
+    responses={409: {"description": "La entrevista aún no terminó"}},
+)
+async def create_plan_from_session(
+    session_id: UUID,
+    ctx: OrgContext = Depends(get_writable_org_context),
+    svc: PlanFromSessionService = Depends(get_plan_from_session_service),
+) -> PlanDesdeSesionOut:
+    r = await svc.crear(ctx, session_id)
+    return PlanDesdeSesionOut(
+        plan=PlanOut.full(r.plan), supuestos=r.supuestos, pendientes=r.pendientes, nuevo=r.nuevo
+    )
