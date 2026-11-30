@@ -11,6 +11,7 @@ import '../features/organizations/onboarding_page.dart';
 import '../features/plans/plan_detail_page.dart';
 import '../features/plans/plan_form_page.dart';
 import '../features/plans/plans_page.dart';
+import '../features/plans/structure_page.dart';
 import '../features/agent/interview_page.dart';
 import '../features/usage/usage_page.dart';
 import 'providers.dart';
@@ -68,6 +69,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'planes/:id',
             builder: (_, s) => PlanDetailPage(planId: s.pathParameters['id']!),
             routes: [
+              GoRoute(
+                path: 'estructura',
+                builder: (_, s) => CampaignStructurePage(planId: s.pathParameters['id']!),
+              ),
               GoRoute(
                 path: 'editar',
                 builder: (_, s) => PlanFormPage(planId: s.pathParameters['id']),

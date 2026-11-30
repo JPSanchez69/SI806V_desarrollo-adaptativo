@@ -387,6 +387,10 @@ class AdaptadsApi {
     (d) => Usage.fromJson(_m(d)),
   );
 
+  /// Campaña → conjunto de anuncios → anuncios, para revisar (antes y después de lanzar).
+  Future<Map<String, dynamic>> structure(String planId) =>
+      _call(() => _dio.get<dynamic>('/api/v1/planes/$planId/estructura'), (d) => _m(d));
+
   Future<MetaStatus> metaStatus(String planId) =>
       _call(() => _dio.get('/api/v1/planes/$planId/meta'), (d) => MetaStatus.fromJson(_m(d)));
 }

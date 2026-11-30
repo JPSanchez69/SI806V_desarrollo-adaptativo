@@ -24,6 +24,7 @@ from app.modules.meta.router import (
     get_event_dispatcher,
     get_event_repository,
     get_meta_campaign_repository,
+    get_meta_reader,
 )
 from app.modules.organizations.deps import get_org_repository
 from app.modules.plans.router import get_plan_repository
@@ -39,6 +40,7 @@ from tests.fakes import (
     FakeLlm,
     FakeMetaCampaignRepository,
     FakeMetaImages,
+    FakeMetaReader,
     FakeOrganizationRepository,
     FakePlanRepository,
     FakePublisher,
@@ -113,6 +115,11 @@ def org_repo() -> FakeOrganizationRepository:
 @pytest.fixture
 def plan_repo() -> FakePlanRepository:
     return FakePlanRepository()
+
+
+@pytest.fixture
+def meta_reader() -> "FakeMetaReader":
+    return FakeMetaReader()
 
 
 @pytest.fixture
@@ -199,6 +206,7 @@ def app(
     publisher,
     turnstile,
     image_gen,
+    meta_reader,
 ):
     application = create_app(settings)
     verifier = StaticKeyVerifier(settings, ec_key.public_key())
@@ -218,6 +226,7 @@ def app(
     application.dependency_overrides[get_landing_repository] = lambda: landing_repo
     application.dependency_overrides[get_landing_publisher] = lambda: publisher
     application.dependency_overrides[get_turnstile] = lambda: turnstile
+    application.dependency_overrides[get_meta_reader] = lambda: meta_reader
     application.dependency_overrides[get_image_gen] = lambda: image_gen
     return application
 
