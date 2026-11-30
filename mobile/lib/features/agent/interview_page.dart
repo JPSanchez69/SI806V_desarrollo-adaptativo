@@ -24,6 +24,7 @@ class _InterviewPageState extends ConsumerState<InterviewPage> {
   final _scroll = ScrollController();
   AgentSessionState? _s;
   bool _busy = false;
+  bool _creando = false; // el agente está armando el plan (tarda unos segundos)
 
   static const _ejemplos = [
     'Quiero hacerme más conocido en mi zona',
@@ -77,8 +78,7 @@ class _InterviewPageState extends ConsumerState<InterviewPage> {
   Future<void> _usarDiagnostico(Diagnosis d) async {
     final api = ref.read(apiProvider);
     if (widget.planId == null) {
-      // Plan nuevo prellenado con el objetivo recomendado.
-      context.pushReplacement('/planes/nuevo', extra: {'objetivo': d.objetivoPlan});
+      await _crearPlanCompleto();
       return;
     }
     try {
@@ -107,6 +107,58 @@ class _InterviewPageState extends ConsumerState<InterviewPage> {
     }
   }
 
+  /// El agente arma TODO el plan (fechas, presupuesto, canales, público, textos y
+  /// optimización) y se abre su detalle para revisarlo.
+  Future<void> _crearPlanCompleto() async {
+    final s = _s;
+    if (s == null) return;
+    setState(() {
+      _busy = true;
+      _creando = true;
+    });
+    try {
+      final r = await ref.read(apiProvider).createPlanFromSession(s.id);
+      ref.invalidate(plansProvider);
+      if (!mounted) return;
+      final notas = [...r.supuestos, ...r.pendientes];
+      if (notas.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('El agente configuró tu campaña'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Revísala antes de lanzar. Esto es lo que decidió por ti:'),
+                  const SizedBox(height: 8),
+                  for (final n in notas)
+                    Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• $n')),
+                ],
+              ),
+            ),
+            actions: [
+              FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Ver mi plan')),
+            ],
+          ),
+        );
+      } else {
+        showInfo(context, 'El agente configuró tu campaña; revísala antes de lanzar.');
+      }
+      if (mounted) context.pushReplacement('/planes/${r.plan.id}');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _creando = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
@@ -125,6 +177,15 @@ class _InterviewPageState extends ConsumerState<InterviewPage> {
           children: [
             Expanded(child: s == null ? _intro() : _chat(s)),
             if (_busy) const LinearProgressIndicator(minHeight: 2),
+            if (_creando)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text(
+                  'El agente está configurando tu campaña: público, canales, textos y '
+                  'presupuesto. Esto toma unos segundos…',
+                  textAlign: TextAlign.center,
+                ),
+              ),
             if (s == null) _composer(onSend: _start, hint: 'Cuéntame qué quieres lograr…'),
             if (s != null && s.pregunta != null && !s.diagnosticado) _questionInput(s),
           ],
@@ -370,7 +431,7 @@ class _DiagnosisCard extends StatelessWidget {
               onPressed: onUse,
               icon: const Icon(Icons.arrow_forward),
               label: Text(
-                tienePlan ? 'Aplicar objetivo al plan' : 'Crear plan con este diagnóstico',
+                tienePlan ? 'Aplicar objetivo al plan' : 'Crear mi campaña con este diagnóstico',
               ),
             ),
           ],

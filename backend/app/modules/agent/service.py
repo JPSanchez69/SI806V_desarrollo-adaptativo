@@ -18,6 +18,11 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.core.errors import InvalidStateError, NotFoundError, ValidationAppError
+from app.modules.agent.campaign import (
+    aplicar_respuesta_campana,
+    pregunta_campana,
+    siguiente_pregunta_campana,
+)
 from app.modules.agent.diagnosis import (
     DIAGNOSIS_SCHEMA,
     EXTRACTION_SCHEMA,
@@ -159,6 +164,10 @@ class InterviewService:
         comp = completitud(perfil)
         nxt = siguiente_pregunta(perfil, s.asked)
         listo = comp >= UMBRAL_COMPLETITUD or len(s.asked) >= MAX_PREGUNTAS
+        if (nxt is None or listo) and not force and s.plan_id is None:
+            # Plan nuevo con el asistente: presupuesto y duración de ESTA campaña.
+            nxt = siguiente_pregunta_campana(s.campana, s.asked)
+            listo = nxt is None
         if force or nxt is None or listo:
             diag = await self._diagnose(ctx, perfil)
             s.state, s.pending_question, s.diagnosis = "DIAGNOSTICADO", None, diag.model_dump()
@@ -206,10 +215,18 @@ class InterviewService:
         if s.state != "DESCUBRIR":
             raise InvalidStateError("La entrevista ya terminó; inicia una nueva")
         pid = pregunta_id or (s.pending_question or {}).get("id")
+        perfil = (await self.profile(ctx)).profile
+        pc = pregunta_campana(pid)
+        if pc is not None:  # dato de la campaña, no del negocio
+            s.messages.append(_msg("usuario", texto if texto else str(valor), pregunta_id=pc.id))
+            if pc.id not in s.asked:
+                s.asked.append(pc.id)
+            aplicar_respuesta_campana(s.campana, pc, texto if texto else valor)
+            await self._advance(ctx, s, perfil)
+            return s, completitud(perfil)
         p = pregunta_por_id(pid) if pid else None
         if p is None:
             raise ValidationAppError("Pregunta desconocida")
-        perfil = (await self.profile(ctx)).profile
 
         s.messages.append(_msg("usuario", texto if texto else str(valor), pregunta_id=p.id))
         if p.id not in s.asked:

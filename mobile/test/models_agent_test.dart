@@ -61,4 +61,27 @@ void main() {
     expect(d.embudo.first.porcentaje, 60.0);
     expect(etapas[d.etapa], 'Negocio nuevo');
   });
+
+  test('plan creado por el asistente con supuestos', () {
+    final r = PlanFromSession.fromJson({
+      'plan': {
+        'id': 'p1',
+        'nombre': 'Más ventas — Pollería',
+        'objetivo': 'CONVERSIONES',
+        'presupuesto_total': 140,
+        'presupuesto_asignado': 140,
+        'presupuesto_disponible': 0,
+        'moneda': 'PEN',
+        'fecha_inicio': '2026-12-01',
+        'fecha_fin': '2026-12-14',
+        'estado': 'OPTIMIZADO',
+        'total_canales': 2,
+      },
+      'supuestos': ['Duración: 14 días', 'Presupuesto: S/ 140'],
+      'pendientes': <String>[],
+      'nuevo': true,
+    });
+    expect(r.plan.estado, 'OPTIMIZADO');
+    expect(r.supuestos, hasLength(2));
+  });
 }

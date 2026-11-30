@@ -1,3 +1,5 @@
+import 'models.dart';
+
 // Modelos del agente: entrevista adaptativa y diagnóstico.
 
 double _d(Object? v) => ((v as num?) ?? 0).toDouble();
@@ -162,4 +164,26 @@ class AgentSessionState {
   final int preguntasHechas;
 
   bool get diagnosticado => estado == 'DIAGNOSTICADO';
+}
+
+/// Resultado de "crear plan con el asistente": el plan listo y lo que el agente supuso.
+class PlanFromSession {
+  PlanFromSession({
+    required this.plan,
+    required this.supuestos,
+    required this.pendientes,
+    required this.nuevo,
+  });
+
+  factory PlanFromSession.fromJson(Map<String, dynamic> j) => PlanFromSession(
+    plan: Plan.fromJson(j['plan'] as Map<String, dynamic>),
+    supuestos: ((j['supuestos'] as List?) ?? const []).cast<String>(),
+    pendientes: ((j['pendientes'] as List?) ?? const []).cast<String>(),
+    nuevo: j['nuevo'] as bool? ?? true,
+  );
+
+  final Plan plan;
+  final List<String> supuestos;
+  final List<String> pendientes;
+  final bool nuevo;
 }
