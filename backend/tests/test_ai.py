@@ -19,7 +19,14 @@ PROPUESTA_JSON = {
             "objetivo": "LEADS",
             "porcentaje": 50,
             "justificacion": "Público joven del distrito",
-            "textos": ["Pollo a la brasa en Los Olivos 🔥", "Pide hoy, llega caliente"],
+            "textos": [
+                "¿Antojo de pollo a la brasa? En Los Olivos lo preparamos al carbón como en "
+                "casa. Pide hoy y recíbelo calientito en tu puerta en 30 minutos.",
+                "Reúne a tu familia este fin de semana con un pollo jugoso y papas crocantes. "
+                "Somos la pollería del barrio desde 2015: haz tu pedido ahora.",
+            ],
+            "titular": "Pollo a la brasa en Los Olivos",
+            "descripcion": "Delivery en 30 minutos",
         },
         {
             "tipo_canal": "WHATSAPP",
@@ -33,7 +40,12 @@ PROPUESTA_JSON = {
             "objetivo": "ALCANCE",
             "porcentaje": 20,
             "justificacion": "Familias",
-            "textos": ["La pollería del barrio"],
+            "textos": [
+                "La pollería del barrio que tus vecinos recomiendan: carbón de verdad, porciones "
+                "generosas y atención cercana. Conócenos y pide tu favorito hoy."
+            ],
+            "titular": "La pollería del barrio",
+            "descripcion": "Los Olivos, Lima",
         },
     ],
     "publico": {
