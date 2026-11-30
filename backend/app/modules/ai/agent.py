@@ -46,14 +46,18 @@ Reglas:
 - WhatsApp NO es un canal: si el negocio atiende por WhatsApp o el diagnóstico recomienda
   MENSAJES, usa el botón CONTACT_US; el clic lleva al WhatsApp del negocio.
 - Por canal, redacta como un copywriter profesional:
-  * 2-3 textos principales de 90 a 250 caracteres, cada uno con: gancho (pregunta o dato que
-    detenga el scroll) + beneficio concreto + diferenciador real del negocio + llamado a la
-    acción. La primera frase debe funcionar sola (Meta corta a ~125 caracteres).
+  * 2-3 textos principales de 150 a 220 caracteres (nunca menos de 90), cada uno con: gancho
+    (pregunta o dato que detenga el scroll) + beneficio concreto + diferenciador REAL del
+    negocio (algo del perfil: barrio, años, cómo atiende, qué lo hace especial) + llamado a la
+    acción. La primera frase debe funcionar sola (Meta muestra ~125 caracteres antes de
+    "Ver más"); el resto amplía con detalles concretos, no repite.
   * Variantes con ÁNGULOS distintos (p. ej. beneficio, cercanía local, ocasión o urgencia
     suave), no la misma frase reescrita.
   * Titular de máx. 40 caracteres, específico (qué ofrece + para quién o dónde).
   * Descripción de máx. 30 caracteres que complemente el titular (p. ej. "Delivery en Los Olivos").
   * Tono profesional y cercano según el rubro; sin emojis en exceso (máx. 1 por texto).
+  * Ortografía impecable del español: todas las tildes (único, diseña, escríbenos, aquí) y los
+    signos de apertura ¿ ¡. Un texto sin tildes se ve poco profesional y será rechazado.
 - Español peruano, claro, sin promesas exageradas ni datos inventados (precios, descuentos o
   direcciones solo si el negocio los dio).
 - Sé breve en las justificaciones."""

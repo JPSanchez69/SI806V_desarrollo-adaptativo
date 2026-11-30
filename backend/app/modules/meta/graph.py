@@ -229,15 +229,24 @@ class MetaGraphClient:
         await self._post(object_id, {"status": status})
 
     async def effective_statuses(self, ids: list[str]) -> dict[str, str]:
-        """Estado real (effective_status) de varios objetos en UNA consulta."""
+        """Estado real (effective_status) de varios objetos en UNA llamada (Batch API).
+
+        Desde la v26 Meta ya no acepta `?ids=`: se usa una petición por lotes (máx. 50)."""
         if not ids:
             return {}
-        body = await self._get("", {"ids": ",".join(ids[:50]), "fields": "effective_status"})
-        return {
-            k: v.get("effective_status", "")
-            for k, v in body.items()
-            if isinstance(v, dict) and v.get("effective_status")
-        }
+        lote = [{"method": "GET", "relative_url": f"{i}?fields=effective_status"} for i in ids[:50]]
+        resp: Any = await self._request("POST", "", {"batch": lote, "include_headers": False})
+        out: dict[str, str] = {}
+        for i, r in zip(ids, resp if isinstance(resp, list) else [], strict=False):
+            if not isinstance(r, dict) or r.get("code") != 200:
+                continue
+            try:
+                estado = json.loads(r.get("body") or "{}").get("effective_status")
+            except ValueError:
+                estado = None
+            if estado:
+                out[i] = estado
+        return out
 
     async def set_spend_cap(self, campaign_id: str, cap_minor: int) -> None:
         """Tope de gasto de por vida de la campaña (unidad mínima de la moneda)."""
