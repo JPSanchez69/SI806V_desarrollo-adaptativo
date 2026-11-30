@@ -113,6 +113,19 @@ class PlanDetailPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 AdsCard(plan: p),
                 const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.account_tree_outlined),
+                    title: const Text('Estructura de la campaña'),
+                    subtitle: const Text(
+                      'Campaña, conjunto de anuncios (público, ubicaciones, presupuesto) y '
+                      'anuncios',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/planes/${p.id}/estructura'),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 _MetaCard(plan: p, onChanged: () => _refresh(ref)),
               ],
               const SizedBox(height: 24),

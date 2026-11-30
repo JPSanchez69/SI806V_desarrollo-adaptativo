@@ -564,3 +564,18 @@ class FakeImageGen:
             "problemas": [] if n >= 7 else ["tiene texto visible"],
             "_tokens": (1200, 60),
         }
+
+
+class FakeMetaReader:
+    """Estado real de objetos en Meta (effective_status)."""
+
+    def __init__(self) -> None:
+        self.estados: dict[str, str] = {}
+        self.fail = False
+        self.consultas: list[list[str]] = []
+
+    async def effective_statuses(self, ids):
+        self.consultas.append(list(ids))
+        if self.fail:
+            raise RuntimeError("Meta no responde")
+        return {i: self.estados[i] for i in ids if i in self.estados}

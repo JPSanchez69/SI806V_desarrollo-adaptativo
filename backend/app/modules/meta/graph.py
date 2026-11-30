@@ -228,6 +228,17 @@ class MetaGraphClient:
         """ACTIVE | PAUSED sobre una campaña, conjunto de anuncios o anuncio."""
         await self._post(object_id, {"status": status})
 
+    async def effective_statuses(self, ids: list[str]) -> dict[str, str]:
+        """Estado real (effective_status) de varios objetos en UNA consulta."""
+        if not ids:
+            return {}
+        body = await self._get("", {"ids": ",".join(ids[:50]), "fields": "effective_status"})
+        return {
+            k: v.get("effective_status", "")
+            for k, v in body.items()
+            if isinstance(v, dict) and v.get("effective_status")
+        }
+
     async def set_spend_cap(self, campaign_id: str, cap_minor: int) -> None:
         """Tope de gasto de por vida de la campaña (unidad mínima de la moneda)."""
         await self._post(campaign_id, {"spend_cap": cap_minor})

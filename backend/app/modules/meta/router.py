@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -13,9 +14,11 @@ from app.modules.ai.repository import AiRepository
 from app.modules.ai.router import get_ai_repository
 from app.modules.creatives.repository import CreativeRepository
 from app.modules.creatives.router import get_creative_repository
+from app.modules.meta.graph import MetaGraphClient
 from app.modules.meta.launch import LaunchService
 from app.modules.meta.repository import MetaCampaignRepository, SqlMetaCampaignRepository
 from app.modules.meta.status import ACTIVAR, PAUSAR, CampaignStatusService
+from app.modules.meta.structure import CampaignStructureService, MetaStatusReadPort
 from app.modules.organizations.deps import OrgContext, get_org_context, get_writable_org_context
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.router import get_plan_repository
@@ -223,3 +226,41 @@ async def meta_status(
             for r in await metas.list_for_plan(plan.id)
         ],
     )
+
+
+# ---------- Estructura de la campaña (revisión) ----------
+
+
+def get_meta_reader(settings: Settings = Depends(get_settings)) -> MetaStatusReadPort | None:
+    if not settings.meta_access_token:
+        return None
+    return MetaGraphClient(settings.meta_access_token, settings.meta_api_version)
+
+
+@router.get(
+    "/{plan_id}/estructura",
+    summary="Campaña → conjunto de anuncios (público, ubicaciones, presupuesto) → anuncios",
+)
+async def campaign_structure(
+    plan_id: UUID,
+    ctx: OrgContext = Depends(get_org_context),
+    plans: PlanRepository = Depends(get_plan_repository),
+    metas: MetaCampaignRepository = Depends(get_meta_campaign_repository),
+    creatives: CreativeRepository = Depends(get_creative_repository),
+    ai: AiRepository = Depends(get_ai_repository),
+    settings: Settings = Depends(get_settings),
+    reader: MetaStatusReadPort | None = Depends(get_meta_reader),
+) -> dict[str, Any]:
+    plan = await plans.get(ctx.org_id, plan_id)
+    if plan is None:
+        raise NotFoundError()
+    svc = CampaignStructureService(
+        metas,
+        creatives,
+        ai,
+        page_id=settings.meta_page_id,
+        ad_account=settings.meta_ad_account_id,
+        country=settings.meta_country,
+        reader=reader,
+    )
+    return await svc.build(ctx, plan)

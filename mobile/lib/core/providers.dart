@@ -115,3 +115,7 @@ final decisionsProvider = FutureProvider.autoDispose.family<List<AgentDecision>,
 final leadsProvider = FutureProvider.autoDispose.family<List<LeadInfo>, String>(
   (ref, id) => ref.watch(apiProvider).leads(id),
 );
+
+final structureProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
+  (ref, id) => ref.watch(apiProvider).structure(id),
+);

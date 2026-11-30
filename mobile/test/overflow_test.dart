@@ -12,6 +12,7 @@ import 'package:adaptads/features/creatives/ads_card.dart';
 import 'package:adaptads/features/organizations/onboarding_page.dart';
 import 'package:adaptads/features/plans/plan_detail_page.dart';
 import 'package:adaptads/features/plans/plans_page.dart';
+import 'package:adaptads/features/plans/structure_page.dart';
 import 'package:adaptads/features/organizations/business_settings_page.dart';
 import 'package:adaptads/features/plans/plan_form_page.dart';
 import 'package:adaptads/features/results/leads_card.dart';
@@ -224,7 +225,66 @@ final _me = Me.fromJson({
   ],
 });
 
+final Map<String, dynamic> _estructura = {
+  'lanzado': true,
+  'simulado': false,
+  'ads_manager_url':
+      'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=3665751673722606'
+      '&selected_campaign_ids=120252527214040604',
+  'avisos': ['El canal WhatsApp antiguo no se publica (WhatsApp es el destino).'],
+  'campanas': [
+    for (final c in ['FACEBOOK', 'INSTAGRAM'])
+      {
+        'tipo_canal': c,
+        'nombre': 'AdaptAds · Más ventas — Pollería Don Pepe y Familia — Los Olivos · $c',
+        'objetivo_texto': 'Tráfico (clics al enlace)',
+        'meta_id': '120252527214040604',
+        'estado': 'PENDING_REVIEW',
+        'error': null,
+        'conjunto': {
+          'nombre': 'AdaptAds · Más ventas — Pollería Don Pepe y Familia · $c · ad set',
+          'meta_id': '120252527214610604',
+          'estado': 'PAUSED',
+          'presupuesto': {'tipo': 'TOTAL', 'monto': '1234.56', 'moneda': 'PEN'},
+          'inicio': '2026-12-01T05:00:00+00:00',
+          'fin': '2026-12-25T04:59:00+00:00',
+          'optimizacion_texto': 'Conseguir clics en el enlace',
+          'cobro': 'Por impresiones (puja de menor costo, sin tope por resultado)',
+          'audiencia': {
+            'ubicaciones': ['Los Olivos', 'San Martín de Porres', 'Independencia'],
+            'pais': null,
+            'edad_min': 22,
+            'edad_max': 45,
+            'intereses': ['Comida rápida', 'Pollo a la brasa', 'Restaurantes familiares'],
+            'audiencia_estimada': 165000,
+            'ampliacion_automatica': false,
+          },
+          'ubicaciones_anuncio': ['Instagram · Feed', 'Instagram · Stories'],
+        },
+        'anuncios': [
+          for (var v = 1; v <= 2; v++)
+            {
+              'variante': v,
+              'meta_id': '12025270116566060$v',
+              'estado': 'PENDING_REVIEW',
+              'texto':
+                  '¿Antojo de pollo a la brasa? En Los Olivos lo preparamos al carbón como en '
+                  'casa. Pide hoy y recíbelo calientito en tu puerta en 30 minutos.',
+              'titular': 'Pollo a la brasa en Los Olivos',
+              'descripcion': 'Delivery en 30 minutos',
+              'cta_texto': 'Más información',
+              'destino':
+                  'https://adaptads-landings.adaptads.workers.dev/polleria-don-pepe-ventas-ab12'
+                  '?utm_source=meta&utm_medium=paid&utm_content=$c-v$v',
+              'imagen_url': null,
+            },
+        ],
+      },
+  ],
+};
+
 List<Override> get _overrides => [
+  structureProvider('p2').overrideWith((ref) async => _estructura),
   // Cliente de la API sin Supabase (las pantallas lo crean al dibujarse; aquí no se llama).
   apiProvider.overrideWithValue(
     AdaptadsApi(baseUrl: 'http://localhost', accessToken: () => null, organizationId: () => null),
@@ -317,6 +377,7 @@ void main() {
     'detalle de la demo': () => const PlanDetailPage(planId: 'p1'),
     'asistente': () => const InterviewPage(),
     'alta del negocio': () => const OnboardingPage(),
+    'estructura de la campaña': () => const CampaignStructurePage(planId: 'p2'),
   };
 
   for (final MapEntry(key: nombre, value: build) in pantallas.entries) {
