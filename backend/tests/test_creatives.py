@@ -180,7 +180,7 @@ async def test_worker_crea_un_anuncio_por_variante_e_idempotente(plan_repo, sett
     p = _plan_dom()
     p.channels = [
         Channel(uuid4(), p.id, "INSTAGRAM", "LEADS", "LIFETIME", Decimal("400"), None, NOW, NOW),
-        Channel(uuid4(), p.id, "WHATSAPP", "LEADS", "LIFETIME", Decimal("200"), None, NOW, NOW),
+        Channel(uuid4(), p.id, "FACEBOOK", "LEADS", "LIFETIME", Decimal("200"), None, NOW, NOW),
     ]
     await plan_repo.add(p)
     payload = {
@@ -201,11 +201,11 @@ async def test_worker_crea_un_anuncio_por_variante_e_idempotente(plan_repo, sett
                 "cta": "LEARN_MORE",
             },
             {
-                "tipo_canal": "WHATSAPP",
+                "tipo_canal": "FACEBOOK",
                 "variante": 1,
                 "titular": "B",
                 "texto": "t3",
-                "cta": "WHATSAPP_MESSAGE",
+                "cta": "CONTACT_US",  # destino WhatsApp: botón Contáctanos → wa.me
             },
         ],
     }
@@ -226,3 +226,31 @@ async def test_worker_crea_un_anuncio_por_variante_e_idempotente(plan_repo, sett
     rows = list(metas.rows.values())
     assert sorted(len(r.meta_ads) for r in rows) == [1, 2]
     assert plan_repo.plans[p.id].estado == "LANZADO"
+
+
+async def test_canal_whatsapp_antiguo_se_omite_al_lanzar(plan_repo, settings):
+    p = _plan_dom()
+    p.channels = [
+        Channel(uuid4(), p.id, "INSTAGRAM", "LEADS", "LIFETIME", Decimal("400"), None, NOW, NOW),
+        Channel(uuid4(), p.id, "WHATSAPP", "LEADS", "LIFETIME", Decimal("200"), None, NOW, NOW),
+    ]
+    await plan_repo.add(p)
+    payload = {
+        "creativo": {"image_hash": "h1", "link": "https://wa.me/51987654321"},
+        "anuncios": [
+            {
+                "tipo_canal": "INSTAGRAM",
+                "variante": 1,
+                "titular": "A",
+                "texto": "t1",
+                "cta": "LEARN_MORE",
+            },
+        ],
+    }
+    ads, metas = FakeMetaAds(), FakeMetaCampaignRepository()
+    out = await LaunchCampaignHandler(plan_repo, metas, ads, settings).handle(
+        DomainEvent(p.organization_id, p.id, CAMPAIGN_LAUNCH_REQUESTED, payload)
+    )
+    assert out.ok
+    assert len(ads.campaigns) == 1  # solo Instagram: el canal WhatsApp ya no crea campañas
+    assert all("WHATSAPP" not in c["name"] for c in ads.campaigns)

@@ -5,7 +5,10 @@ from typing import Annotated, Literal
 from pydantic import Field, PlainSerializer
 
 Objetivo = Literal["TRAFICO", "LEADS", "CONVERSIONES", "ALCANCE"]
-TipoCanal = Literal["FACEBOOK", "INSTAGRAM", "WHATSAPP"]
+# Canales que se pueden CREAR. WhatsApp ya no es canal: es el destino del botón de los
+# anuncios de Facebook/Instagram. Los planes antiguos pueden tener "WHATSAPP" guardado.
+TipoCanal = Literal["FACEBOOK", "INSTAGRAM"]
+CANAL_LEGADO = "WHATSAPP"
 BudgetType = Literal["DAILY", "LIFETIME"]
 Rol = Literal["OWNER", "EDITOR", "VIEWER"]
 

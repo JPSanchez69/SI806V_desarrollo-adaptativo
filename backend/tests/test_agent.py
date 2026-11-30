@@ -104,7 +104,7 @@ def test_diagnostico_ia_normaliza_y_corrige_objetivo_plan():
     d = Diagnostico.model_validate({**DIAG_IA, "origen": "IA"})
     assert d.objetivo_plan == "ALCANCE"
     assert [f.porcentaje for f in d.embudo] == [60.0, 40.0]
-    assert d.canales_sugeridos == ["INSTAGRAM", "WHATSAPP"]
+    assert d.canales_sugeridos == ["INSTAGRAM"]  # WHATSAPP ya no es canal: se descarta
 
 
 # ---------------- API: entrevista completa ----------------

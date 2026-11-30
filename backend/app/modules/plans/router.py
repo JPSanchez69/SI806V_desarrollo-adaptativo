@@ -150,7 +150,7 @@ async def optimize_plan(
     "/{plan_id}/canales",
     response_model=ChannelOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Agregar canal (FACEBOOK | INSTAGRAM | WHATSAPP)",
+    summary="Agregar canal (FACEBOOK | INSTAGRAM)",
     responses={
         **_ERR,
         409: {"description": "Canal repetido o estado no editable"},

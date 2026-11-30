@@ -34,7 +34,7 @@ from app.shared.events import (
     EventRepository,
     publish_after_commit,
 )
-from app.shared.types import utcnow
+from app.shared.types import CANAL_LEGADO, utcnow
 
 LAUNCHABLE_STATES = frozenset({"OPTIMIZADO", "LISTO"})
 
@@ -92,13 +92,17 @@ class LaunchService:
             raise NotFoundError()
         if plan.es_demo:
             raise InvalidStateError("La campaña de demostración es simulada: no se publica en Meta")
-        if not plan.channels:
-            raise BusinessRuleError("NO_CHANNELS", "El plan no tiene canales configurados")
+        canales = [c for c in plan.channels if c.tipo_canal != CANAL_LEGADO]
+        if not canales:
+            raise BusinessRuleError(
+                "NO_CHANNELS",
+                "El plan no tiene canales de Facebook o Instagram (WhatsApp ya no es un canal)",
+            )
         if plan.estado not in LAUNCHABLE_STATES:
             raise InvalidStateError(
                 f"El plan está en {plan.estado}; optimiza el presupuesto antes de lanzarlo"
             )
-        paquete = await self._paquete(ctx, plan.id, [c.tipo_canal for c in plan.channels])
+        paquete = await self._paquete(ctx, plan.id, [c.tipo_canal for c in canales])
         event = DomainEvent(
             organization_id=ctx.org_id,
             aggregate_id=plan.id,
@@ -152,6 +156,8 @@ class LaunchCampaignHandler:
         now = utcnow()
 
         for ch in plan.channels:
+            if ch.tipo_canal == CANAL_LEGADO:
+                continue  # canal antiguo: ya no se crean campañas de WhatsApp
             row = existing.get(ch.id) or MetaCampaign(plan_id=plan.id, channel_id=ch.id)
             variantes = (
                 [a for a in anuncios if a["tipo_canal"] == ch.tipo_canal] if creativo else []
