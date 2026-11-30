@@ -16,6 +16,13 @@ from app.modules.plans.domain import Plan
 UMBRAL = 7.0
 MAX_ITERACIONES = 2
 
+# Palabras frecuentes en anuncios que casi siempre llevan tilde (detecta textos sin tildes).
+_SIN_TILDE = re.compile(
+    r"\b(?:unico|unica|aqui|tambien|ademas|rapido|rapida|disena|escribenos|pidelo|llevate|"
+    r"conocenos|visitanos|facil|dias|telefono|atencion|informacion|envio|cotizacion|pagina)\b",
+    re.IGNORECASE,
+)
+
 # Promesas que Meta rechaza o que engañan al cliente.
 _PROMESAS = re.compile(
     r"garantiza|100\s*%|el mejor del per[uú]|n[uú]mero 1|cura|sin riesgo|gratis para siempre",
@@ -65,6 +72,12 @@ def reglas(p: Propuesta, plan: Plan, contexto: str | None) -> tuple[list[str], l
                 )
             elif len(t) > 250:
                 leves.append(f"{c.tipo_canal}: un texto supera 250 caracteres.")
+            sin_tilde = _SIN_TILDE.findall(t)
+            if sin_tilde:
+                graves.append(
+                    f"{c.tipo_canal}: faltan tildes en «{', '.join(sorted(set(sin_tilde))[:4])}»: "
+                    "corrige la ortografía."
+                )
             if _PROMESAS.search(t):
                 graves.append(f"{c.tipo_canal}: promesa no verificable en «{t[:60]}».")
             if _SUPERLATIVOS.search(t) and not _PROMESAS.search(t):
@@ -99,7 +112,8 @@ Evalúa la propuesta con esta rúbrica (0-10): coherencia con el perfil y el dia
 público concreto y realista para el presupuesto (2), calidad PROFESIONAL de los textos: gancho,
 beneficio concreto, diferenciador real del negocio, llamado a la acción, variantes con ángulos
 distintos, titular específico y sin promesas inventadas (4), distribución de presupuesto sensata
-(2). Un texto genérico que serviría para cualquier negocio no pasa de 5 en ese criterio.
+(2). Un texto genérico que serviría para cualquier negocio no pasa de 5 en ese criterio, y
+las faltas de ortografía (tildes ausentes, sin ¿ ¡ de apertura) se señalan como problema.
 Sé breve y concreto en los problemas."""
 
 CRITIC_SCHEMA: dict[str, Any] = {

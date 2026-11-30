@@ -310,3 +310,37 @@ def test_descripcion_se_recorta_y_llega_al_creativo():
     assert len(p.canales[0].descripcion) <= 30
     ad = anuncios_desde_propuesta(p.model_dump(), ["INSTAGRAM"])[0]
     assert ad.descripcion == p.canales[0].descripcion
+
+
+def test_faltas_de_tilde_son_graves():
+    texto = (
+        "Disena tu cartera unica con accesorios a tu gusto y recibela en tu casa. Delivery "
+        "rapido en Villa El Salvador. Escribenos y te atendemos aqui mismo."
+    )
+    p = Propuesta.model_validate(_prop([_canal(pct=100, textos=(texto,))]))
+    graves, _ = reglas(p, _plan(), contexto="Carteras personalizadas")
+    assert any("faltan tildes" in g for g in graves)
+    bien = Propuesta.model_validate(_prop([_canal(pct=100)]))  # TEXTO_OK con tildes y "diseño"
+    graves_ok, _ = reglas(bien, _plan(), contexto="Pollería")
+    assert not any("tildes" in g for g in graves_ok)
+
+
+async def test_estado_real_de_meta_por_lotes():
+    import httpx
+
+    from app.modules.meta.graph import MetaGraphClient
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.method == "POST" and b"batch=" in req.content  # Batch API, no ?ids=
+        return httpx.Response(
+            200,
+            json=[
+                {"code": 200, "body": '{"effective_status":"PAUSED","id":"1"}'},
+                {"code": 400, "body": '{"error":{"message":"x"}}'},
+            ],
+        )
+
+    c = MetaGraphClient(
+        "t", "v27.0", http=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    assert await c.effective_statuses(["1", "2"]) == {"1": "PAUSED"}
