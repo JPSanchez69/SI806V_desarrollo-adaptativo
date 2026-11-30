@@ -47,7 +47,13 @@ PUBLICO = {
 }
 
 
-def _canal(tipo="INSTAGRAM", objetivo="LEADS", pct=60, textos=("Pide tu pollo hoy",)) -> dict:
+TEXTO_OK = (
+    "¿Antojo de pollo a la brasa? En Los Olivos lo preparamos al carbón como en "
+    "casa. Pide hoy y recíbelo calientito en tu puerta en 30 minutos."
+)
+
+
+def _canal(tipo="INSTAGRAM", objetivo="LEADS", pct=60, textos=(TEXTO_OK,)) -> dict:
     return {
         "tipo_canal": tipo,
         "objetivo": objetivo,
@@ -55,6 +61,7 @@ def _canal(tipo="INSTAGRAM", objetivo="LEADS", pct=60, textos=("Pide tu pollo ho
         "justificacion": "x",
         "textos": list(textos),
         "titular": "Pollo a la brasa",
+        "descripcion": "Delivery en Los Olivos",
     }
 
 
@@ -129,7 +136,19 @@ def test_reglas_detectan_problemas_graves():
 
 
 def test_precio_permitido_si_el_negocio_lo_dio():
-    p = Propuesta.model_validate(_prop([_canal(pct=100, textos=("Hoy 30% de descuento",))]))
+    p = Propuesta.model_validate(
+        _prop(
+            [
+                _canal(
+                    pct=100,
+                    textos=(
+                        "Solo este diciembre: 30% de descuento en tu pollo a la brasa familiar. "
+                        "Prepáralo para la reunión con los tuyos y pide hoy desde Los Olivos.",
+                    ),
+                )
+            ]
+        )
+    )
     graves, _ = reglas(p, _plan(), contexto="Promoción: 30% de descuento en diciembre")
     assert not graves
 
@@ -201,7 +220,11 @@ async def test_agente_usa_meta_filtra_claves_inventadas_y_aprueba():
 
 async def test_autocritica_corrige_y_respeta_el_tope():
     mala = _prop([_canal(pct=100, textos=("Garantizado: el mejor del Perú",))])
-    buena = _prop([_canal(pct=100, textos=("El sabor de Los Olivos, pídelo hoy",))])
+    buena_texto = (
+        "El sabor de Los Olivos, al carbón y en tu mesa: pollo jugoso, papas "
+        "crocantes y cremas de la casa. Pídelo hoy y compártelo en familia."
+    )
+    buena = _prop([_canal(pct=100, textos=(buena_texto,))])
     llm = FakeLlm(
         [
             LlmResult(parts=[{"text": "ok"}]),
@@ -212,7 +235,7 @@ async def test_autocritica_corrige_y_respeta_el_tope():
         ]
     )
     out = await ProposalAgent(llm, _plan(), None, "Don Pepe").run()
-    assert out.propuesta.canales[0].textos == ["El sabor de Los Olivos, pídelo hoy"]
+    assert out.propuesta.canales[0].textos == [buena_texto]
     assert out.propuesta.calidad["iteraciones"] == 1
     assert "Corrige" in llm.requests[3]["text"]  # se envió la lista de problemas
 
@@ -265,3 +288,25 @@ def test_superlativo_resta_y_coherencia_con_diagnostico():
     # MENSAJES sin botón de contacto: sugerencia leve (ya no exige un canal WhatsApp).
     assert any("CONTACT_US" in x for x in leves)
     assert not any("WHATSAPP" in x for x in graves)
+
+
+def test_textos_cortos_son_graves_y_genericos_se_marcan():
+    p = Propuesta.model_validate(_prop([_canal(pct=100, textos=("Pide tu pollo hoy",))]))
+    graves, _ = reglas(p, _plan(), contexto="Pollería familiar")
+    assert any("texto muy corto" in g for g in graves)
+    iguales = Propuesta.model_validate(
+        _prop([_canal(pct=100, textos=(TEXTO_OK, TEXTO_OK + " Te esperamos."))])
+    )
+    _, leves = reglas(iguales, _plan(), contexto="Pollería familiar")
+    assert any("ángulos distintos" in x for x in leves)
+
+
+def test_descripcion_se_recorta_y_llega_al_creativo():
+    from app.modules.creatives.service import anuncios_desde_propuesta
+
+    raw = _prop([_canal(pct=100)])
+    raw["canales"][0]["descripcion"] = "Delivery en Los Olivos y alrededores"
+    p = Propuesta.model_validate(raw)
+    assert len(p.canales[0].descripcion) <= 30
+    ad = anuncios_desde_propuesta(p.model_dump(), ["INSTAGRAM"])[0]
+    assert ad.descripcion == p.canales[0].descripcion

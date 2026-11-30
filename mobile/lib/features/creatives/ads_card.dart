@@ -350,12 +350,26 @@ class AdsPreviewPage extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          a.titular.isEmpty ? preview.pagina : a.titular,
-                          style: t.titleSmall,
-                          maxLines: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              a.titular.isEmpty ? preview.pagina : a.titular,
+                              style: t.titleSmall,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (a.descripcion.isNotEmpty)
+                              Text(
+                                a.descripcion,
+                                style: t.bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
                         ),
                       ),
+                      const SizedBox(width: 8),
                       FilledButton.tonal(
                         onPressed: null,
                         child: Text(ctaEtiquetas[a.cta] ?? a.cta),

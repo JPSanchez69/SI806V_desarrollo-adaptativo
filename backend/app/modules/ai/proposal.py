@@ -10,6 +10,11 @@ from app.shared.types import CANAL_LEGADO, Objetivo, TipoCanal
 
 CENT = Decimal("0.01")
 
+# Largos de Meta para anuncios de imagen (texto principal: se ven ~125 caracteres antes del
+# "Ver más", por eso la primera frase debe funcionar sola).
+TEXTO_MIN, TEXTO_MAX = 90, 280
+TITULAR_MAX, DESCRIPCION_MAX = 40, 30
+
 # Llamados a la acción de Meta que usamos (subconjunto).
 Cta = Literal[
     "LEARN_MORE", "SEND_MESSAGE", "WHATSAPP_MESSAGE", "ORDER_NOW", "CONTACT_US", "SHOP_NOW"
@@ -27,12 +32,13 @@ class CanalPropuesto(BaseModel):
     justificacion: str = Field(max_length=400)
     textos: list[str] = Field(min_length=1, max_length=3)  # texto principal (variantes A/B)
     titular: str = Field(default="", max_length=60)
+    descripcion: str = Field(default="", max_length=80)  # bajo el titular (enlace)
     cta: Cta | None = None
 
     @field_validator("textos")
     @classmethod
     def _recorta(cls, v: list[str]) -> list[str]:
-        return [t.strip()[:150] for t in v if t.strip()][:3] or ["Conoce nuestra propuesta"]
+        return [t.strip()[:TEXTO_MAX] for t in v if t.strip()][:3] or ["Conoce nuestra propuesta"]
 
     @model_validator(mode="after")
     def _cta(self) -> "CanalPropuesto":
@@ -42,7 +48,8 @@ class CanalPropuesto(BaseModel):
             self.cta = "CONTACT_US"
         elif self.cta is None:
             self.cta = CTA_POR_DEFECTO[self.tipo_canal]  # type: ignore[assignment]
-        self.titular = self.titular.strip()[:40]
+        self.titular = self.titular.strip()[:TITULAR_MAX]
+        self.descripcion = self.descripcion.strip()[:DESCRIPCION_MAX]
         return self
 
 
@@ -134,6 +141,7 @@ RESPONSE_SCHEMA: dict[str, Any] = {
                     "justificacion": {"type": "STRING"},
                     "textos": {"type": "ARRAY", "items": {"type": "STRING"}},
                     "titular": {"type": "STRING"},
+                    "descripcion": {"type": "STRING"},
                     "cta": {
                         "type": "STRING",
                         "enum": [
@@ -191,14 +199,32 @@ RESPONSE_SCHEMA: dict[str, Any] = {
     "required": ["resumen", "canales", "publico"],
 }
 
+# Respaldo sin IA: gancho + beneficio + diferenciador + llamado a la acción (90–250).
 _TEXTOS = {
-    "TRAFICO": ["Descubre {n}: conoce todo lo que tenemos para ti", "Visítanos hoy y conoce {n}"],
-    "LEADS": [
-        "¿Te interesa? Déjanos tus datos y te contactamos",
-        "Escríbenos y recibe tu cotización",
+    "TRAFICO": [
+        "¿Buscas algo hecho con cuidado y cerca de ti? En {n} te mostramos todo lo que "
+        "preparamos para ti. Entra, mira nuestras opciones y elige la tuya.",
+        "Conoce {n} sin moverte de casa: fotos reales, detalles claros y atención cercana. "
+        "Descubre lo que tenemos y encuentra lo que necesitas hoy.",
     ],
-    "CONVERSIONES": ["Compra hoy en {n} con atención rápida", "Aprovecha nuestras promociones"],
-    "ALCANCE": ["{n}: la opción que estabas buscando", "Conoce {n} y lo que hacemos"],
+    "LEADS": [
+        "¿Quieres una propuesta a tu medida? En {n} te asesoramos sin compromiso. Déjanos tus "
+        "datos y te contactamos hoy mismo con opciones para ti.",
+        "Cuéntanos qué necesitas y en {n} te respondemos rápido, con trato directo y opciones "
+        "claras. Escríbenos y recibe tu cotización personalizada.",
+    ],
+    "CONVERSIONES": [
+        "Haz tu pedido en {n} en pocos minutos: atención rápida, trato cercano y la calidad que "
+        "nuestros clientes recomiendan. Pide hoy y recíbelo sin complicaciones.",
+        "¿Antojo o necesidad? En {n} lo resolvemos hoy. Elige lo que quieres, te confirmamos al "
+        "instante y lo coordinamos contigo. Haz tu pedido ahora.",
+    ],
+    "ALCANCE": [
+        "Conoce {n}: un negocio del barrio que trabaja con dedicación todos los días. Síguenos y "
+        "descubre lo que preparamos para ti y tu familia.",
+        "En {n} nos esforzamos por atenderte como mereces. Conócenos, mira lo que hacemos y "
+        "cuéntanos qué te gustaría encontrar la próxima vez.",
+    ],
 }
 
 

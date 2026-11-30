@@ -167,7 +167,14 @@ class Usage {
 // ---------------- Anuncios (creativos) ----------------
 
 class AdVariant {
-  AdVariant(this.tipoCanal, this.variante, this.titular, this.texto, this.cta);
+  AdVariant(
+    this.tipoCanal,
+    this.variante,
+    this.titular,
+    this.texto,
+    this.cta, {
+    this.descripcion = '',
+  });
 
   factory AdVariant.fromJson(Map<String, dynamic> j) => AdVariant(
     j['tipo_canal'] as String,
@@ -175,6 +182,7 @@ class AdVariant {
     (j['titular'] as String?) ?? '',
     j['texto'] as String,
     (j['cta'] as String?) ?? 'LEARN_MORE',
+    descripcion: (j['descripcion'] as String?) ?? '',
   );
 
   final String tipoCanal;
@@ -182,6 +190,9 @@ class AdVariant {
   final String titular;
   final String texto;
   final String cta;
+
+  /// Línea bajo el titular (máx. 30 caracteres).
+  final String descripcion;
 }
 
 class CreativesPreview {

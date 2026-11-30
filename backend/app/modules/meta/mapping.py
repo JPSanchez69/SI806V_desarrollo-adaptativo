@@ -198,6 +198,8 @@ def build_creative_params(
                 "link": link,
                 "message": anuncio["texto"],
                 "name": anuncio.get("titular") or plan.nombre[:40],
+                # Línea bajo el titular (opcional): complementa el titular.
+                **({"description": anuncio["descripcion"]} if anuncio.get("descripcion") else {}),
                 "call_to_action": cta_spec(anuncio.get("cta") or "LEARN_MORE", link),
             },
         },

@@ -49,6 +49,7 @@ class Anuncio:
     titular: str
     texto: str
     cta: str
+    descripcion: str = ""
 
 
 def anuncios_desde_propuesta(
@@ -62,7 +63,16 @@ def anuncios_desde_propuesta(
         textos = (c or {}).get("textos") or ["Conoce lo que tenemos para ti"]
         cta = (c or {}).get("cta") or ("WHATSAPP_MESSAGE" if tipo == "WHATSAPP" else "LEARN_MORE")
         for i, t in enumerate(textos[:3]):
-            out.append(Anuncio(tipo, i + 1, ((c or {}).get("titular") or "")[:40], t, cta))
+            out.append(
+                Anuncio(
+                    tipo,
+                    i + 1,
+                    ((c or {}).get("titular") or "")[:40],
+                    t,
+                    cta,
+                    ((c or {}).get("descripcion") or "")[:30],
+                )
+            )
     return out
 
 

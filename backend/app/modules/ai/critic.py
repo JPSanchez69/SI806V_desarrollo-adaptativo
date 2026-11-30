@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from app.modules.ai.proposal import Propuesta
+from app.modules.ai.proposal import TEXTO_MIN, Propuesta
 from app.modules.optimization.engine import MIN_DAILY
 from app.modules.plans.domain import Plan
 
@@ -51,9 +51,20 @@ def reglas(p: Propuesta, plan: Plan, contexto: str | None) -> tuple[list[str], l
             )
         if not c.titular:
             leves.append(f"{c.tipo_canal}: falta el titular del anuncio.")
+        if not c.descripcion:
+            leves.append(f"{c.tipo_canal}: falta la descripción (máx. 30 caracteres).")
+        inicios = [t[:30].lower() for t in c.textos]
+        if len(set(inicios)) < len(inicios):
+            leves.append(f"{c.tipo_canal}: las variantes empiezan igual; usa ángulos distintos.")
         for t in c.textos:
-            if len(t) > 125:
-                leves.append(f"{c.tipo_canal}: un texto supera 125 caracteres.")
+            if len(t) < TEXTO_MIN:
+                graves.append(
+                    f"{c.tipo_canal}: texto muy corto ({len(t)} caracteres) «{t[:60]}»: escribe "
+                    f"{TEXTO_MIN}–250 con gancho, beneficio concreto, diferenciador y llamado a "
+                    "la acción."
+                )
+            elif len(t) > 250:
+                leves.append(f"{c.tipo_canal}: un texto supera 250 caracteres.")
             if _PROMESAS.search(t):
                 graves.append(f"{c.tipo_canal}: promesa no verificable en «{t[:60]}».")
             if _SUPERLATIVOS.search(t) and not _PROMESAS.search(t):
@@ -84,9 +95,12 @@ def reglas(p: Propuesta, plan: Plan, contexto: str | None) -> tuple[list[str], l
 
 
 SYSTEM_CRITICO = """Eres un auditor exigente de campañas de Meta para pymes de Perú.
-Evalúa la propuesta con esta rúbrica (0-10): coherencia con el perfil y el diagnóstico (3),
-público concreto y realista para el presupuesto (2), textos claros, específicos y sin promesas
-inventadas (3), distribución de presupuesto sensata (2). Sé breve y concreto en los problemas."""
+Evalúa la propuesta con esta rúbrica (0-10): coherencia con el perfil y el diagnóstico (2),
+público concreto y realista para el presupuesto (2), calidad PROFESIONAL de los textos: gancho,
+beneficio concreto, diferenciador real del negocio, llamado a la acción, variantes con ángulos
+distintos, titular específico y sin promesas inventadas (4), distribución de presupuesto sensata
+(2). Un texto genérico que serviría para cualquier negocio no pasa de 5 en ese criterio.
+Sé breve y concreto en los problemas."""
 
 CRITIC_SCHEMA: dict[str, Any] = {
     "type": "OBJECT",
