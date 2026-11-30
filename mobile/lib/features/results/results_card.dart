@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/models.dart';
 import '../../core/models_adaptive.dart';
 import '../../core/providers.dart';
+import '../../shared/bar_chart.dart';
 import '../../shared/ui.dart';
 
 /// Aviso visible en todo plan de demostración.
@@ -95,9 +96,7 @@ class _Contenido extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        StatWrap(
           children: [
             _Kpi('Gasto', money(tot.gasto, moneda)),
             _Kpi('Resultados', '${tot.resultados}'),
@@ -163,7 +162,6 @@ class _Kpi extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Container(
-      width: 150,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -172,60 +170,30 @@ class _Kpi extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: t.bodySmall),
+          Text(label, style: t.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 4),
-          Text(value, style: t.titleMedium),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: t.titleMedium),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Barras simples sin dependencias: altura proporcional a los resultados del día.
+/// Resultados por día (barras que se ajustan al ancho y al tamaño de letra).
 class _BarChart extends StatelessWidget {
   const _BarChart({required this.dias});
 
   final List<DailyResult> dias;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final maxR = dias.fold<int>(1, (m, d) => d.resultados > m ? d.resultados : m);
-    return SizedBox(
-      height: 120,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final d in dias)
-            Expanded(
-              child: Tooltip(
-                message: '${DateFormat('dd/MM').format(d.fecha)}: ${d.resultados}',
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        height: 4 + 96 * d.resultados / maxR,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        DateFormat('d').format(d.fecha),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BarSeries(
+    values: [for (final d in dias) d.resultados],
+    labels: [for (final d in dias) DateFormat('d').format(d.fecha)],
+    tooltips: [for (final d in dias) '${DateFormat('dd/MM').format(d.fecha)}: ${d.resultados}'],
+  );
 }
 
 /// Historial: qué hizo el agente y por qué.
@@ -256,7 +224,7 @@ class DecisionsCard extends ConsumerWidget {
               children: [
                 const Icon(Icons.psychology_outlined),
                 const SizedBox(width: 8),
-                Text('Qué hizo el agente y por qué', style: t.titleMedium),
+                Expanded(child: Text('Qué hizo el agente y por qué', style: t.titleMedium)),
               ],
             ),
             const SizedBox(height: 8),

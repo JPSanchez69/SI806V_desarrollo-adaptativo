@@ -69,10 +69,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             const SizedBox(height: 12),
             industries.when(
               data: (list) => DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _industria,
                 decoration: const InputDecoration(labelText: 'Rubro', border: OutlineInputBorder()),
                 items: [
-                  for (final i in list) DropdownMenuItem(value: i.code, child: Text(i.nombre)),
+                  for (final i in list)
+                    DropdownMenuItem(
+                      value: i.code,
+                      child: Text(i.nombre, overflow: TextOverflow.ellipsis),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _industria = v ?? 'generica'),
               ),

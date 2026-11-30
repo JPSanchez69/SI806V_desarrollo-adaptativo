@@ -246,40 +246,45 @@ class _AdsCardState extends ConsumerState<AdsCard> {
                 const SizedBox(height: 12),
                 Text('Imágenes generadas con IA', style: t.titleSmall),
                 const SizedBox(height: 6),
-                SizedBox(
-                  height: 150,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: c.iaCandidatas.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) {
-                      final x = c.iaCandidatas[i];
-                      return SizedBox(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final x in c.iaCandidatas)
+                      SizedBox(
                         width: 112,
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.network(
-                                x.url,
-                                width: 112,
-                                height: 100,
-                                fit: BoxFit.cover,
+                              child: AspectRatio(
+                                aspectRatio: 1,
+                                child: Image.network(
+                                  x.url,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                    child: const Icon(Icons.broken_image_outlined),
+                                  ),
+                                ),
                               ),
                             ),
                             TextButton(
                               onPressed: _busy ? null : () => _usar(x.id),
-                              child: Text(
-                                x.puntaje == null
-                                    ? 'Usar esta'
-                                    : 'Usar (${x.puntaje!.toStringAsFixed(0)}/10)',
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  x.puntaje == null
+                                      ? 'Usar esta'
+                                      : 'Usar (${x.puntaje!.toStringAsFixed(0)}/10)',
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                  ],
                 ),
               ],
               if (_busy)

@@ -59,10 +59,14 @@ class _PlansScaffold extends ConsumerWidget {
         title: me.organizaciones.length > 1
             ? DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
+                  isExpanded: true,
                   value: org?.id,
                   items: [
                     for (final o in me.organizaciones)
-                      DropdownMenuItem(value: o.id, child: Text(o.nombre)),
+                      DropdownMenuItem(
+                        value: o.id,
+                        child: Text(o.nombre, overflow: TextOverflow.ellipsis),
+                      ),
                   ],
                   onChanged: (id) => ref.read(selectedOrgProvider.notifier).select(id),
                 ),
@@ -170,19 +174,20 @@ class _PlanCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Text(plan.nombre, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 6),
+              // Etiquetas en una línea que se acomoda: con letra grande bajan de renglón.
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
                 children: [
-                  Expanded(child: Text(plan.nombre, style: theme.textTheme.titleMedium)),
-                  if (plan.esDemo)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 6),
-                      child: Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(Icons.science_outlined, size: 16),
-                        label: Text('Simulación'),
-                      ),
-                    ),
                   EstadoChip(plan.estado),
+                  if (plan.esDemo)
+                    const Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: Icon(Icons.science_outlined, size: 16),
+                      label: Text('Simulación'),
+                    ),
                 ],
               ),
               const SizedBox(height: 4),
