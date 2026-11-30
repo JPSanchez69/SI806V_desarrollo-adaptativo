@@ -76,7 +76,7 @@ async def test_flujo_completo_contra_supabase(db_session, settings, ec_key, make
         assert plan.status_code == 201, plan.text
         pid = plan.json()["id"]
 
-        for tipo, monto in (("FACEBOOK", 300), ("INSTAGRAM", 200), ("WHATSAPP", 100)):
+        for tipo, monto in (("FACEBOOK", 300), ("INSTAGRAM", 200)):
             r = await c.post(
                 f"/api/v1/planes/{pid}/canales",
                 json={"tipo_canal": tipo, "presupuesto_asignado": monto},
@@ -299,7 +299,8 @@ async def test_propuesta_ia_aplicar_y_uso_contra_supabase(db_session, settings, 
         ap = await c.post(f"/api/v1/planes/{pid}/propuesta/{prop.json()['id']}/aplicar", headers=h)
         assert ap.status_code == 200, ap.text
         canales = {x["tipo_canal"]: x["presupuesto_asignado"] for x in ap.json()["canales"]}
-        assert canales == {"INSTAGRAM": 300.0, "WHATSAPP": 180.0, "FACEBOOK": 120.0}
+        # WHATSAPP (propuesta antigua del guion) se descarta: IG 71,4 % y FB 28,6 % de 600.
+        assert canales == {"INSTAGRAM": 428.4, "FACEBOOK": 171.6}
 
         uso = await c.get("/api/v1/uso", headers=h)
         assert uso.status_code == 200, uso.text
