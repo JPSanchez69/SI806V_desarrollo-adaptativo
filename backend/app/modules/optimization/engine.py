@@ -18,7 +18,7 @@ from app.core.errors import BusinessRuleError
 ALGORITHM = "reglas_v1"
 CENT = Decimal("0.01")
 
-DEFAULT_WEIGHTS = {"FACEBOOK": 0.40, "INSTAGRAM": 0.40, "WHATSAPP": 0.20}
+DEFAULT_WEIGHTS = {"FACEBOOK": 0.50, "INSTAGRAM": 0.50}
 
 # Afinidad canal ↔ objetivo (supuestos de negocio documentados; ajustables).
 OBJECTIVE_AFFINITY: dict[str, dict[str, Decimal]] = {

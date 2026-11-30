@@ -35,23 +35,22 @@ log = logging.getLogger("adaptads.agent")
 MAX_TOOL_TURNS = 6
 
 SYSTEM = """Eres el estratega de marketing digital de AdaptAds para negocios de Perú.
-Diseñas campañas en Meta (Facebook, Instagram y anuncios que abren WhatsApp).
+Diseñas campañas en Meta para Facebook e Instagram.
 Proceso:
 1. Consulta perfil_rubro y simula la distribución del presupuesto.
 2. Usa buscar_ubicacion_meta con el distrito/ciudad del negocio y buscar_intereses_meta con
    2-3 temas de sus clientes. En el público usa SOLO claves e ids devueltos por esas herramientas.
 3. Si puedes, verifica el tamaño del público con estimar_alcance_meta.
 Reglas:
-- 1 a 3 canales con porcentajes que sumen 100; WhatsApp solo con objetivo LEADS o CONVERSIONES.
-- El canal WHATSAPP son anuncios en Facebook e Instagram cuyo botón ABRE UN CHAT de WhatsApp
-  (Click-to-WhatsApp). Si el negocio recibe pedidos o consultas por WhatsApp, o el diagnóstico
-  recomienda MENSAJES, inclúyelo: no basta con escribir "pide por WhatsApp" en otro canal.
+- 1 o 2 canales (FACEBOOK, INSTAGRAM) con porcentajes que sumen 100.
+- WhatsApp NO es un canal: si el negocio atiende por WhatsApp o el diagnóstico recomienda
+  MENSAJES, usa el botón CONTACT_US; el clic lleva al WhatsApp del negocio.
 - Por canal: 2-3 textos principales (máx. 125 caracteres) y un titular (máx. 40).
 - Español peruano, claro, sin promesas exageradas ni datos inventados (precios, descuentos o
   direcciones solo si el negocio los dio).
 - Sé breve en las justificaciones."""
 
-_CANALES = ["FACEBOOK", "INSTAGRAM", "WHATSAPP"]
+_CANALES = ["FACEBOOK", "INSTAGRAM"]
 _OBJETIVOS = ["TRAFICO", "LEADS", "CONVERSIONES", "ALCANCE"]
 
 TOOLS: list[dict[str, Any]] = [

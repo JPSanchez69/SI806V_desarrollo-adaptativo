@@ -100,7 +100,8 @@ def test_propuesta_normaliza_duplicados_y_porcentajes():
             ],
         }
     )
-    assert [c.tipo_canal for c in p.canales] == ["INSTAGRAM", "WHATSAPP"]
+    # El canal WHATSAPP (propuestas antiguas) se descarta: ya no es un canal.
+    assert [c.tipo_canal for c in p.canales] == ["INSTAGRAM"]
     assert sum(c.porcentaje for c in p.canales) == pytest.approx(100)
 
 
@@ -117,8 +118,7 @@ def test_plantilla_respaldo_valida():
         industry_code="restaurante",
         weights={"FACEBOOK": 0.3, "INSTAGRAM": 0.45, "WHATSAPP": 0.25},
     )
-    assert {c.tipo_canal for c in p.canales} == {"FACEBOOK", "INSTAGRAM", "WHATSAPP"}
-    assert any("WhatsApp" in t for c in p.canales for t in c.textos)
+    assert {c.tipo_canal for c in p.canales} == {"FACEBOOK", "INSTAGRAM"}
 
 
 def test_costo_por_tokens(settings):
@@ -208,7 +208,9 @@ def test_aplicar_reemplaza_canales_con_suma_exacta(client, auth, plan, llm):
     res = client.post(f"{BASE}/{plan['id']}/propuesta/{prop['id']}/aplicar", headers=auth)
     assert res.status_code == 200, res.text
     canales = {c["tipo_canal"]: c["presupuesto_asignado"] for c in res.json()["canales"]}
-    assert canales == {"INSTAGRAM": 300.0, "WHATSAPP": 180.0, "FACEBOOK": 120.0}
+    # IG 50 % y FB 20 % (WHATSAPP descartado) → 71,4 % / 28,6 % de 600.
+    assert canales == {"INSTAGRAM": 428.4, "FACEBOOK": 171.6}
+    assert sum(canales.values()) == pytest.approx(600)
     assert res.json()["estado"] == "BORRADOR"
     assert client.get(f"{BASE}/{plan['id']}/propuesta", headers=auth).json()["aplicada"]
 

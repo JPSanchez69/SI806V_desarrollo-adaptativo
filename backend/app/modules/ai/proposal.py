@@ -6,7 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.modules.optimization.engine import DEFAULT_WEIGHTS, OBJECTIVE_AFFINITY
-from app.shared.types import Objetivo, TipoCanal
+from app.shared.types import CANAL_LEGADO, Objetivo, TipoCanal
 
 CENT = Decimal("0.01")
 
@@ -17,7 +17,6 @@ Cta = Literal[
 CTA_POR_DEFECTO = {
     "FACEBOOK": "LEARN_MORE",
     "INSTAGRAM": "LEARN_MORE",
-    "WHATSAPP": "WHATSAPP_MESSAGE",
 }
 
 
@@ -37,9 +36,11 @@ class CanalPropuesto(BaseModel):
 
     @model_validator(mode="after")
     def _cta(self) -> "CanalPropuesto":
-        if self.tipo_canal == "WHATSAPP":
-            self.cta = "WHATSAPP_MESSAGE"  # Click-to-WhatsApp siempre abre el chat
-        elif self.cta is None or self.cta == "WHATSAPP_MESSAGE":
+        # El botón "Enviar WhatsApp" de Meta exige WhatsApp Business conectado a la página;
+        # el destino WhatsApp se resuelve con el enlace wa.me y un botón "Contáctanos".
+        if self.cta == "WHATSAPP_MESSAGE":
+            self.cta = "CONTACT_US"
+        elif self.cta is None:
             self.cta = CTA_POR_DEFECTO[self.tipo_canal]  # type: ignore[assignment]
         self.titular = self.titular.strip()[:40]
         return self
@@ -80,6 +81,20 @@ class Propuesta(BaseModel):
     recomendaciones: list[str] = Field(default_factory=list, max_length=5)
     calidad: dict[str, Any] | None = None  # resultado de la autocrítica
 
+    @model_validator(mode="before")
+    @classmethod
+    def _sin_canal_whatsapp(cls, data: Any) -> Any:
+        """Propuestas antiguas pueden traer el canal WHATSAPP (ya no existe): se descarta y
+        los porcentajes se reparten entre los canales que quedan."""
+        if isinstance(data, dict) and isinstance(data.get("canales"), list):
+            quedan = [
+                c
+                for c in data["canales"]
+                if not (isinstance(c, dict) and c.get("tipo_canal") == CANAL_LEGADO)
+            ]
+            data = {**data, "canales": quedan or data["canales"][:0]}
+        return data
+
     @model_validator(mode="after")
     def _normaliza(self) -> "Propuesta":
         vistos: dict[str, CanalPropuesto] = {}
@@ -110,7 +125,7 @@ RESPONSE_SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "OBJECT",
                 "properties": {
-                    "tipo_canal": {"type": "STRING", "enum": ["FACEBOOK", "INSTAGRAM", "WHATSAPP"]},
+                    "tipo_canal": {"type": "STRING", "enum": ["FACEBOOK", "INSTAGRAM"]},
                     "objetivo": {
                         "type": "STRING",
                         "enum": ["TRAFICO", "LEADS", "CONVERSIONES", "ALCANCE"],
@@ -185,7 +200,6 @@ _TEXTOS = {
     "CONVERSIONES": ["Compra hoy en {n} con atención rápida", "Aprovecha nuestras promociones"],
     "ALCANCE": ["{n}: la opción que estabas buscando", "Conoce {n} y lo que hacemos"],
 }
-_WA = ["Escríbenos por WhatsApp y te atendemos al instante", "Haz tu pedido por WhatsApp"]
 
 
 def plantilla(
@@ -200,7 +214,7 @@ def plantilla(
     w = weights or DEFAULT_WEIGHTS
     scores = {
         k: float(w.get(k, 0)) * float(OBJECTIVE_AFFINITY.get(objetivo, {}).get(k, 1))
-        for k in ("FACEBOOK", "INSTAGRAM", "WHATSAPP")
+        for k in ("FACEBOOK", "INSTAGRAM")
     }
     scores = {k: v for k, v in scores.items() if v >= 0.12} or {"FACEBOOK": 1.0}
     total = sum(scores.values())
@@ -211,7 +225,7 @@ def plantilla(
             porcentaje=round(v * 100 / total, 1),
             justificacion=f"Peso del canal en el rubro '{industry_code or 'generica'}' "
             f"y afinidad con el objetivo {objetivo}.",
-            textos=[t.format(n=negocio) for t in (_WA if k == "WHATSAPP" else _TEXTOS[objetivo])],
+            textos=[t.format(n=negocio) for t in _TEXTOS[objetivo]],
         )
         for k, v in sorted(scores.items(), key=lambda kv: -kv[1])
     ]

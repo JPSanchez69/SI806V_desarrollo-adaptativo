@@ -7,10 +7,10 @@ Dos caminos con la misma salida validada (`Diagnostico`):
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.modules.agent.profile import BusinessProfile, Etapa, ObjetivoMarketing
-from app.shared.types import Objetivo, TipoCanal
+from app.shared.types import CANAL_LEGADO, Objetivo, TipoCanal
 
 # Objetivo de marketing → objetivo del plan (los objetivos que entiende el optimizador/Meta).
 A_OBJETIVO_PLAN: dict[str, str] = {
@@ -59,6 +59,14 @@ class Diagnostico(BaseModel):
     siguientes_pasos: list[str] = Field(default_factory=list, max_length=4)
     origen: Literal["IA", "REGLAS"] = "REGLAS"
 
+    @field_validator("canales_sugeridos", mode="before")
+    @classmethod
+    def _sin_whatsapp(cls, v: Any) -> Any:
+        # Diagnósticos antiguos podían sugerir WHATSAPP, que ya no es canal.
+        if isinstance(v, list):
+            v = [c for c in v if c != CANAL_LEGADO] or ["FACEBOOK", "INSTAGRAM"]
+        return v
+
     @model_validator(mode="after")
     def _coherencia(self) -> "Diagnostico":
         # El objetivo del plan siempre deriva del objetivo de marketing (no del LLM).
@@ -104,7 +112,7 @@ DIAGNOSIS_SCHEMA: dict[str, Any] = {
         },
         "canales_sugeridos": {
             "type": "ARRAY",
-            "items": {"type": "STRING", "enum": ["FACEBOOK", "INSTAGRAM", "WHATSAPP"]},
+            "items": {"type": "STRING", "enum": ["FACEBOOK", "INSTAGRAM"]},
         },
         "presupuesto_minimo_diario_pen": {"type": "NUMBER"},
         "riesgos": {"type": "ARRAY", "items": {"type": "STRING"}},
@@ -207,9 +215,9 @@ def diagnostico_por_reglas(p: BusinessProfile) -> Diagnostico:
                 por_que="Volumen suficiente para optimizar a ventas.",
             ),
         ]
+    # WhatsApp ya no es canal: si el negocio atiende por WhatsApp, los anuncios de
+    # Facebook/Instagram llevan el botón "Contáctanos" hacia su WhatsApp.
     canales: list[str] = ["INSTAGRAM", "FACEBOOK"]
-    if whatsapp:
-        canales.append("WHATSAPP")
     return Diagnostico(
         etapa=etapa,  # type: ignore[arg-type]
         objetivo_marketing=objetivo,  # type: ignore[arg-type]

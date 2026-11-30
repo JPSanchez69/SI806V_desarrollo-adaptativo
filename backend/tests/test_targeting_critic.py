@@ -92,10 +92,15 @@ def test_adset_usa_publico_y_ubicaciones_del_canal():
 
 
 def test_cta_por_canal():
-    p = Propuesta.model_validate(_prop([_canal("WHATSAPP", pct=100)]))
-    assert p.canales[0].cta == "WHATSAPP_MESSAGE"
+    # WhatsApp ya no es canal: una propuesta antigua con WHATSAPP lo descarta.
+    p = Propuesta.model_validate(_prop([_canal("WHATSAPP", pct=50), _canal("FACEBOOK", pct=50)]))
+    assert [c.tipo_canal for c in p.canales] == ["FACEBOOK"]
     p = Propuesta.model_validate(_prop([_canal("FACEBOOK", pct=100)]))
     assert p.canales[0].cta == "LEARN_MORE"
+    # El botón "Enviar WhatsApp" de Meta exige WhatsApp Business: se usa Contáctanos → wa.me.
+    raw = _prop([_canal("INSTAGRAM", pct=100)])
+    raw["canales"][0]["cta"] = "WHATSAPP_MESSAGE"
+    assert Propuesta.model_validate(raw).canales[0].cta == "CONTACT_US"
 
 
 # ---------------- Reglas del crítico ----------------
@@ -107,7 +112,7 @@ def test_reglas_detectan_problemas_graves():
         _prop(
             [
                 _canal(
-                    "WHATSAPP",
+                    "INSTAGRAM",
                     objetivo="ALCANCE",
                     pct=60,
                     textos=("Garantizado el mejor del Perú",),
@@ -119,7 +124,6 @@ def test_reglas_detectan_problemas_graves():
     graves, _ = reglas(p, plan, contexto="Pollería familiar")
     texto = " ".join(graves)
     assert "mínimo" in texto
-    assert "WHATSAPP con objetivo ALCANCE" in texto
     assert "promesa" in texto
     assert "precio/descuento" in texto
 
@@ -258,4 +262,6 @@ def test_superlativo_resta_y_coherencia_con_diagnostico():
         p, _plan(), contexto="Diagnóstico previo: etapa CRECIMIENTO, objetivo de marketing MENSAJES"
     )
     assert any("superlativo" in x for x in leves)
-    assert any("WHATSAPP" in x for x in graves)
+    # MENSAJES sin botón de contacto: sugerencia leve (ya no exige un canal WhatsApp).
+    assert any("CONTACT_US" in x for x in leves)
+    assert not any("WHATSAPP" in x for x in graves)

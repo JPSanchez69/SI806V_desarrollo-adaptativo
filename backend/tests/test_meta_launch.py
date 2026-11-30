@@ -17,7 +17,7 @@ BASE = "/api/v1/planes"
 
 
 def _optimized_plan(client, auth, plan):
-    for tipo in ("FACEBOOK", "INSTAGRAM", "WHATSAPP"):
+    for tipo in ("FACEBOOK", "INSTAGRAM"):
         client.post(
             f"{BASE}/{plan['id']}/canales",
             json={"tipo_canal": tipo, "presupuesto_asignado": 100},
@@ -180,6 +180,7 @@ def test_encode_form_graph():
 def launch_env(plan_repo, settings):
     async def _setup():
         p = _plan()
+        # El canal WHATSAPP de planes antiguos se omite al lanzar.
         p.channels = [_ch(p, "FACEBOOK"), _ch(p, "INSTAGRAM"), _ch(p, "WHATSAPP")]
         await plan_repo.add(p)
         metas, ads = FakeMetaCampaignRepository(), FakeMetaAds()
@@ -194,23 +195,23 @@ async def test_handler_crea_todo_en_pausa_y_marca_lanzado(launch_env, plan_repo)
     p, metas, ads, handler, ev = await launch_env()
     out = await handler.handle(ev)
     assert out.ok
-    assert len(ads.campaigns) == 3 and len(ads.adsets) == 3
+    assert len(ads.campaigns) == 2 and len(ads.adsets) == 2  # WHATSAPP omitido
     assert {r.status for r in metas.rows.values()} == {"PAUSED"}
     assert plan_repo.plans[p.id].estado == "LANZADO"
 
 
 async def test_handler_reintento_es_idempotente(launch_env, plan_repo):
     p, metas, ads, handler, ev = await launch_env()
-    ads.fail_adset_once["WHATSAPP"] = MetaApiError("Page sin WhatsApp", code=100, transient=False)
+    ads.fail_adset_once["INSTAGRAM"] = MetaApiError("Error de Meta", code=100, transient=False)
     first = await handler.handle(ev)
     assert not first.ok and not first.transient
-    assert "WHATSAPP" in first.errors[0]
+    assert "INSTAGRAM" in first.errors[0]
     assert plan_repo.plans[p.id].estado == "OPTIMIZADO"  # no se marca LANZADO con errores
 
     second = await handler.handle(ev)
     assert second.ok
-    assert len(ads.campaigns) == 3  # no se duplicaron campañas
-    assert len(ads.adsets) == 3
+    assert len(ads.campaigns) == 2  # no se duplicaron campañas
+    assert len(ads.adsets) == 2
     assert plan_repo.plans[p.id].estado == "LANZADO"
 
 

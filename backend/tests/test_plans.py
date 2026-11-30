@@ -124,7 +124,7 @@ def test_canal_repetido_409(client, auth, plan):
 
 
 def test_borrar_canal_204(client, auth, plan):
-    ch = _canal(client, auth, plan["id"], "WHATSAPP", 100).json()
+    ch = _canal(client, auth, plan["id"], "INSTAGRAM", 100).json()
     assert client.delete(f"{BASE}/{plan['id']}/canales/{ch['id']}", headers=auth).status_code == 204
     assert client.get(f"{BASE}/{plan['id']}", headers=auth).json()["canales"] == []
 
@@ -159,7 +159,7 @@ def test_t6_optimizar_sin_canales_422(client, auth, plan):
 
 
 def test_t2_optimizar_aplica_distribucion_200(client, auth, plan, plan_repo):
-    for tipo in ("FACEBOOK", "INSTAGRAM", "WHATSAPP"):
+    for tipo in ("FACEBOOK", "INSTAGRAM"):
         _canal(client, auth, plan["id"], tipo, 100)
     res = client.post(f"{BASE}/{plan['id']}/optimizar-presupuesto", headers=auth)
     assert res.status_code == 200
@@ -205,3 +205,8 @@ def test_presupuesto_insuficiente_para_minimos_422(client, auth, org):
     res = client.post(f"{BASE}/{plan['id']}/optimizar-presupuesto", headers=auth)
     assert res.status_code == 422
     assert res.json()["rule"] == "INSUFFICIENT_BUDGET"
+
+
+def test_ya_no_se_puede_crear_canal_whatsapp(client, auth, plan):
+    r = _canal(client, auth, plan["id"], "WHATSAPP", 100)
+    assert r.status_code in (400, 422)

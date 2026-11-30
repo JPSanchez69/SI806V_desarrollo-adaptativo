@@ -10,7 +10,15 @@ const objetivos = {
   'ALCANCE': 'Alcance',
 };
 
-const canales = {'FACEBOOK': 'Facebook', 'INSTAGRAM': 'Instagram', 'WHATSAPP': 'WhatsApp'};
+const canales = {
+  'FACEBOOK': 'Facebook',
+  'INSTAGRAM': 'Instagram',
+  'WHATSAPP': 'WhatsApp (canal antiguo)',
+};
+
+/// Canales que se pueden agregar. WhatsApp ya no es canal: es el destino del botón de los
+/// anuncios (se configura en "Anuncios → Destino").
+const canalesNuevos = ['FACEBOOK', 'INSTAGRAM'];
 
 const estadosPlan = {
   'BORRADOR': 'Borrador',

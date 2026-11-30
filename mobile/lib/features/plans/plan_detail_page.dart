@@ -198,7 +198,7 @@ class _Channels extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.read(apiProvider);
     final usados = plan.canales.map((c) => c.tipoCanal).toSet();
-    final libres = canales.keys.where((k) => !usados.contains(k)).toList();
+    final libres = canalesNuevos.where((k) => !usados.contains(k)).toList();
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -224,7 +224,8 @@ class _Channels extends ConsumerWidget {
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
-                  'Agrega Facebook, Instagram o WhatsApp para distribuir el presupuesto.',
+                  'Agrega Facebook o Instagram para distribuir el presupuesto. Para recibir '
+                  'mensajes, elige WhatsApp como destino en Anuncios.',
                 ),
               ),
             for (final c in plan.canales)

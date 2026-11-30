@@ -25,8 +25,6 @@ _PROMESAS = re.compile(
 _SUPERLATIVOS = re.compile(r"\b(el|la|los|las) mejor(es)?\b", re.IGNORECASE)
 _PRECIO = re.compile(r"(s/\s*\d|\d+\s*%\s*(de\s*)?(dscto|descuento|off))", re.IGNORECASE)
 
-OBJETIVOS_WHATSAPP = {"LEADS", "CONVERSIONES"}
-
 
 @dataclass
 class Evaluacion:
@@ -51,8 +49,6 @@ def reglas(p: Propuesta, plan: Plan, contexto: str | None) -> tuple[list[str], l
                 f"{c.tipo_canal}: {diario:.2f} {plan.moneda}/día es menos que el mínimo de "
                 f"{minimo} {plan.moneda}/día; quita canales o sube su porcentaje."
             )
-        if c.tipo_canal == "WHATSAPP" and c.objetivo not in OBJETIVOS_WHATSAPP:
-            graves.append(f"WHATSAPP con objetivo {c.objetivo}: usa LEADS o CONVERSIONES.")
         if not c.titular:
             leves.append(f"{c.tipo_canal}: falta el titular del anuncio.")
         for t in c.textos:
@@ -67,11 +63,14 @@ def reglas(p: Propuesta, plan: Plan, contexto: str | None) -> tuple[list[str], l
                     f"{c.tipo_canal}: menciona precio/descuento que el negocio no indicó: "
                     f"«{t[:60]}»."
                 )
-    tipos = {c.tipo_canal for c in p.canales}
-    if contexto and "objetivo de marketing MENSAJES" in contexto and "WHATSAPP" not in tipos:
-        graves.append(
-            "El diagnóstico recomienda MENSAJES pero no hay canal WHATSAPP; inclúyelo "
-            "(objetivo LEADS) o justifica por qué no."
+    if (
+        contexto
+        and "objetivo de marketing MENSAJES" in contexto
+        and not any(c.cta in ("CONTACT_US", "SEND_MESSAGE") for c in p.canales)
+    ):
+        leves.append(
+            "El diagnóstico recomienda MENSAJES: usa el botón CONTACT_US para que el clic "
+            "lleve al WhatsApp del negocio."
         )
     pub = p.publico
     if not pub.meta_ubicaciones:
