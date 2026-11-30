@@ -83,7 +83,7 @@ class _BusinessSettingsPageState extends ConsumerState<BusinessSettingsPage> {
                           children: [
                             const Icon(Icons.chat_outlined),
                             const SizedBox(width: 8),
-                            Text('WhatsApp Business', style: t.titleMedium),
+                            Expanded(child: Text('WhatsApp Business', style: t.titleMedium)),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -116,7 +116,13 @@ class _BusinessSettingsPageState extends ConsumerState<BusinessSettingsPage> {
                               children: [
                                 const Icon(Icons.link, size: 18),
                                 const SizedBox(width: 6),
-                                Text(link, style: t.bodySmall),
+                                Flexible(
+                                  child: Text(
+                                    link,
+                                    style: t.bodySmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                                 const SizedBox(width: 6),
                                 const Icon(Icons.copy, size: 16),
                               ],

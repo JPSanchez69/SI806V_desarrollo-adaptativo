@@ -139,6 +139,7 @@ class _PlanFormPageState extends ConsumerState<PlanFormPage> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _objetivo,
               decoration: const InputDecoration(
                 labelText: 'Objetivo',
@@ -146,7 +147,10 @@ class _PlanFormPageState extends ConsumerState<PlanFormPage> {
               ),
               items: [
                 for (final e in objetivos.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Text(e.value, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (v) => setState(() => _objetivo = v ?? _objetivo),
             ),

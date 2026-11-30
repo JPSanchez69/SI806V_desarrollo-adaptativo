@@ -311,6 +311,7 @@ Future<Map<String, dynamic>?> _channelSheet(
                 const SizedBox(height: 12),
               ],
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: objetivo,
                 decoration: const InputDecoration(
                   labelText: 'Objetivo del canal',
@@ -318,7 +319,10 @@ Future<Map<String, dynamic>?> _channelSheet(
                 ),
                 items: [
                   for (final e in objetivos.entries)
-                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    DropdownMenuItem(
+                      value: e.key,
+                      child: Text(e.value, overflow: TextOverflow.ellipsis),
+                    ),
                 ],
                 onChanged: (v) => objetivo = v ?? objetivo,
               ),

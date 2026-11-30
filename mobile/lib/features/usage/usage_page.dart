@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/models_ai.dart';
 import '../../core/providers.dart';
+import '../../shared/bar_chart.dart';
 import '../../shared/ui.dart';
 
 /// Dashboard de uso y consumo: solicitudes de IA, tokens, costo (US$ y S/), latencia,
@@ -51,13 +50,7 @@ class UsagePage extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final p95 = u.latenciaP95;
     return [
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 1.7,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
+      StatWrap(
         children: [
           _Stat('Costo IA', money(u.costoPen, 'PEN'), 'US\$ ${u.costoUsd.toStringAsFixed(4)}'),
           _Stat('Solicitudes IA', fmtInt(u.solicitudes), '${u.desdeCache} desde caché'),
@@ -124,9 +117,12 @@ class _Stat extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(title, style: t.labelMedium),
+            Text(title, style: t.labelMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
-            FittedBox(child: Text(value, style: t.titleLarge)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: t.titleLarge),
+            ),
             Text(caption, style: t.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           ],
         ),
@@ -135,7 +131,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// Barras simples por día (sin dependencias de gráficos).
+/// Solicitudes por día (barras que se ajustan al ancho y al tamaño de letra).
 class _DailyBars extends StatelessWidget {
   const _DailyBars({required this.days});
 
@@ -143,44 +139,18 @@ class _DailyBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (days.isEmpty) {
       return const SizedBox(height: 60, child: Center(child: Text('Sin datos en el periodo')));
     }
-    final maxV = days.map((d) => d.solicitudes).reduce(math.max).clamp(1, 1 << 30);
     final fmt = DateFormat('dd/MM');
-    return SizedBox(
+    return BarSeries(
       height: 140,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final d in days)
-            Expanded(
-              child: Tooltip(
-                message:
-                    '${fmt.format(d.fecha)}: ${d.solicitudes} solicitudes, '
-                    '${fmtInt(d.tokens)} tokens',
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        height: 110 * d.solicitudes / maxV,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(fmt.format(d.fecha), style: const TextStyle(fontSize: 9)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      values: [for (final d in days) d.solicitudes],
+      labels: [for (final d in days) fmt.format(d.fecha)],
+      tooltips: [
+        for (final d in days)
+          '${fmt.format(d.fecha)}: ${d.solicitudes} solicitudes, ${fmtInt(d.tokens)} tokens',
+      ],
     );
   }
 }
